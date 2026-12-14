@@ -48,7 +48,8 @@ bool mikro_out_watchdog(uint32_t t) {
 MikroStats mikro_stats() { MikroStats m = {}; m.out_timeouts = g_timeouts; m.reconnects = g_reconnects; return m; }
 volatile bool g_usb_host_ready = true;
 int g_publishes = 0;
-void ui_publish(const UiModel &) { g_publishes++; }
+UiModel g_last_model;  // the last screen content published for the Display Pack
+void ui_publish(const UiModel &m) { g_publishes++; g_last_model = m; }
 bool ui_fetch(UiModel *, uint32_t *) { return false; }
 void ui_button_push(uint8_t) {}
 bool ui_button_pop(uint8_t *) { return false; }

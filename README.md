@@ -93,6 +93,11 @@ What it shows:
 - **Top bar:** MIDI channel, pad layout and root note, in the pad colour.
 - **Middle:** the last thing you did, in big type, with its name. For example "Cutoff
   (strip, CC 74)" with the value and a bar, or the note name and velocity.
+- **Pressure:** with aftertouch on, a thin white bar under the value bar shows the
+  aftertouch being sent while you hold a pad, and disappears when you let go. The
+  Mikro's own screen shows the same as a small meter at its right edge. It's display
+  only: it doesn't change what's sent, and the Mikro's meter updates at most about
+  8 times a second, so it doesn't crowd the pad lights.
 - **Bottom:** velocity curve, aftertouch mode and the program number.
 - **Settings menu:** the current item and its value, plus which item is next.
 

@@ -361,6 +361,14 @@ uint32_t scr_sent_ms = 0;
 
 MikroScreen scr;
 bool screen_dirty = true;
+
+// Pressure on the screens: display only, read from the pads' aftertouch state once
+// per loop; nothing here sends MIDI. The Mikro's meter moves in 8 steps and at most
+// every AT_METER_MS, so it adds little to the USB traffic the Mikro's screen gets.
+constexpr uint32_t AT_METER_MS = 120;
+int16_t shown_at = -1;          // Display Pack: 0..127, -1 = no pad held / aftertouch off
+int8_t shown_at_meter = -1;     // Mikro screen: 0..7, -1 = hidden
+uint32_t at_meter_ms = 0;
 bool mikro_screen_pending = false;  // a newer frame waits for the Mikro's screen
 int screen_stage = 0;  // 0 idle, 1 send top half, 2 send bottom half
 uint32_t last_draw = 0;
@@ -2235,6 +2243,12 @@ void draw_screen() {
   scr.setCursor(0, 17);
   scr.print(last_event);
 
+  // Pressure meter in the free columns at the right edge (text ends at x 125)
+  if (shown_at_meter >= 0) {
+    int h = 1 + shown_at_meter * 3;
+    scr.fillRect(SCREEN_W - 2, SCREEN_H - h, 2, h, 1);
+  }
+
   scr.setCursor(0, 25);
   if (seq_running) snprintf(buf, sizeof buf, "P%d %02d/%d %s", S.cur_pattern + 1, seq_step + 1, pat_len(), seq_rec ? "REC" : "play");
   else if (pending_program != sent_program) snprintf(buf, sizeof buf, "Prog %d? push=send", pending_program);
@@ -2243,8 +2257,27 @@ void draw_screen() {
 }
 
 // Content for the Pico Display Pack (drawn on core 0 by display_pack.cpp)
+void update_pressure_display() {
+  int a = -1;
+  if (S.aftertouch != AT_OFF)
+    for (auto &p : pads)
+      if (p.on && (int)p.at > a) a = p.at;
+  if (a != shown_at) {
+    shown_at = (int16_t)a;
+    screen_dirty = true;
+  }
+  int8_t lvl = (int8_t)(a < 0 ? -1 : a * 8 / 128);
+  uint32_t now = millis();
+  if (lvl != shown_at_meter && (lvl < 0 || now - at_meter_ms >= AT_METER_MS)) {  // hide at once
+    shown_at_meter = lvl;
+    at_meter_ms = now;
+    screen_dirty = true;
+  }
+}
+
 void build_model(UiModel &m, bool connected) {
   memset(&m, 0, sizeof m);
+  m.at = -1;  // pressure only on the main view (set at the end)
   m.accent = S.pad_color;
   m.menu = menu_open && connected;
   char val[24];
@@ -2378,6 +2411,7 @@ void build_model(UiModel &m, bool connected) {
   snprintf(m.label, sizeof m.label, "%s", ev_label);
   snprintf(m.big, sizeof m.big, "%s", ev_big);
   m.bar = ev_bar;
+  m.at = shown_at;
   if (repeat_active())
     snprintf(m.status, sizeof m.status, "%s %s   %s%d BPM", nr_latched ? "Locked" : "Repeat",
              REPEAT_RATES[S.rep_rate].name, ext_active() ? "USB " : " ", (int)lroundf(shown_bpm));
@@ -2651,6 +2685,7 @@ void app_poll() {
     if (repeat_active()) ui_dirty = true;
   }
 
+  update_pressure_display();
   if (ui_dirty || lights_dirty) {
     if (c) render_lights();
     if (ui_dirty) screen_dirty = true;

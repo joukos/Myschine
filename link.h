@@ -32,6 +32,7 @@ struct UiModel {
   char label[48];   // what the last event was ("Cutoff (CC 74)", "Root note", ...)
   char big[24];     // its value, in large type ("64", "C#3", ...)
   int16_t bar;      // 0..127 value bar, or -1 for none
+  int16_t at;       // 0..127 pressure (aftertouch) under the bar while a pad is held, or -1
   char status[48];
   char footer[56];
   bool grid;        // step mode: draw the 16-step grid instead of `big`

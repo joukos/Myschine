@@ -133,14 +133,23 @@ void render(Region r) {
       draw_text(f, model.big, x, b.y + 32, WHITE, max_w);
       break;
     }
-    case R_BAR:
+    case R_BAR: {
       fb->fillRect(0, b.y, W, b.h, BLACK);
+      // Value bar; while a pad is held with aftertouch on, a thinner pressure bar under it
+      bool at = model.at >= 0;
       if (model.bar >= 0) {
         int len = (int)((long)max_w * (model.bar > 127 ? 127 : model.bar) / 127);
-        fb->fillRect(x, b.y + 1, max_w, 6, DARK);
-        fb->fillRect(x, b.y + 1, len, 6, acc.rgb565);
+        int h = at ? 4 : 6;
+        fb->fillRect(x, b.y + 1, max_w, h, DARK);
+        fb->fillRect(x, b.y + 1, len, h, acc.rgb565);
+      }
+      if (at) {
+        int len = (int)((long)max_w * (model.at > 127 ? 127 : model.at) / 127);
+        fb->fillRect(x, b.y + 6, max_w, 3, DARK);
+        fb->fillRect(x, b.y + 6, len, 3, WHITE);
       }
       break;
+    }
     case R_STATUS:
       fb->fillRect(0, b.y, W, b.h, BLACK);
       draw_text(&FreeSans9pt7b, model.status, x, b.y + 13, GREY, max_w);
@@ -162,7 +171,7 @@ void on_new_model(const UiModel &old, const UiModel &m) {
   region_dirty[R_BIG] |= all || strcmp(old.big, m.big) || old.grid != m.grid ||
                          old.playhead != m.playhead || old.grid_len != m.grid_len ||
                          memcmp(old.vel, m.vel, sizeof m.vel);
-  region_dirty[R_BAR] |= all || old.bar != m.bar;
+  region_dirty[R_BAR] |= all || old.bar != m.bar || old.at != m.at;
   region_dirty[R_STATUS] |= all || strcmp(old.status, m.status);
   region_dirty[R_FOOTER] |= all || strcmp(old.footer, m.footer);
 }
