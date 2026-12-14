@@ -1,16 +1,26 @@
-# Push a version tag (v1.2.3) and GitHub builds both firmware files from that commit
-# and publishes them as a release. The release notes are the tag's message, so
-# create the tag with notes:
-#   git tag -a v1.2.3 --cleanup=verbatim -F notes.md && git push origin v1.2.3
-# (verbatim keeps Markdown headings, which git would otherwise drop as comments)
+# Builds both firmware files from a tagged commit and attaches them to its release.
+# Two ways to start it:
+#  - Publish a release on GitHub (Releases > Draft a new release, new tag v1.2.3,
+#    notes written there). The files are added to it a few minutes later.
+#  - Push an annotated tag; its message becomes the release notes:
+#      git tag -a v1.2.3 --cleanup=verbatim -F notes.md && git push origin v1.2.3
+#    (verbatim keeps Markdown headings, which git would otherwise drop as comments)
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
-  contents: write   # to create the release
+  contents: write   # to create the release and attach files
+
+# Publishing on the website also pushes the tag, so both triggers can fire for one
+# release: run them one after the other; the second finds the release and just
+# replaces the files with identical ones.
+concurrency:
+  group: release-${{ github.ref_name }}
 
 jobs:
   release:
@@ -56,6 +66,7 @@ jobs:
 
       - name: Release notes
         working-directory: Myschine
+        if: github.event_name == 'push'
         run: |
           # checkout keeps only a light copy of the tag; fetch it with its message
           git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
@@ -70,6 +81,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Myschine ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          TAG="$GITHUB_REF_NAME"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Made on the website (its notes stay as written): add the files
+            gh release upload "$TAG" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Myschine ${TAG#v}" --notes-file notes.md
+          fi

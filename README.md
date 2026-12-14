@@ -548,10 +548,12 @@ screens on the PC with the real Adafruit GFX library and saves
 `make_tunes.py`) rebuild the PDFs. They need ReportLab and the DejaVu fonts
 (`/usr/share/fonts/truetype/dejavu/`).
 
-**Releases** are built by GitHub. Pushing a version tag runs
-`.github/workflows/release.yml`: it runs the host tests, builds both `.uf2` files from
-that commit with the pinned board package and libraries, and publishes a release named
-after the tag, with the tag's message as the release notes:
+**Releases** are built by GitHub (`.github/workflows/release.yml`): it runs the host
+tests, builds both `.uf2` files from the tagged commit with the pinned board package
+and libraries, and attaches them to the release. Either publish a release on GitHub
+(Releases → Draft a new release, a new tag such as `v1.2.3` on `main`, notes written
+there) and the files appear on it a few minutes later, or push an annotated tag and
+its message becomes the release notes:
 
 ```
 git tag -a v1.2.3 --cleanup=verbatim -F notes.md
