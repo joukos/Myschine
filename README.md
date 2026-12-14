@@ -560,6 +560,9 @@ git tag -a v1.2.3 --cleanup=verbatim -F notes.md
 git push origin v1.2.3
 ```
 
+GitHub runs the workflow as it is in the tagged commit. To build an existing tag with
+a newer workflow, use Actions → Release → Run workflow and enter the tag.
+
 **Settings layout.** Settings are a versioned struct in EEPROM (`SETTINGS_VERSION` in
 `app.cpp`). New fields go at the end, with a step in the upgrade chain that fills in
 their defaults, so updating never loses anyone's settings; `test_upgrade` and the
