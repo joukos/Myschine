@@ -52,22 +52,29 @@ jobs:
       - uses: arduino/setup-arduino-cli@v2
 
       - name: Cache board package and libraries
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: arduino-rp2040-6.4.0-libs-1
+          key: arduino-rp2040-6.4.0-libs-2
 
-      # Same versions as the builds made by hand so far
+      # Exactly these versions, and nothing else: --no-deps, because Pico PIO USB lists
+      # Adafruit TinyUSB as a dependency, and a separate copy would replace the one
+      # bundled with the board package (3.7.7), which the firmware is tested with.
       - name: Install board package and libraries
         run: |
           arduino-cli config init --overwrite
           arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
           arduino-cli core update-index
           arduino-cli core install rp2040:rp2040@6.4.0
-          arduino-cli lib install "Pico PIO USB@0.7.3" "Adafruit BusIO@1.17.4" \
+          arduino-cli lib install --no-deps "Pico PIO USB@0.7.3" "Adafruit BusIO@1.17.4" \
             "Adafruit GFX Library@2.0.0" "Adafruit ST7735 and ST7789 Library@1.12.0"
+          arduino-cli lib list
+          if arduino-cli lib list | grep -q "Adafruit TinyUSB"; then
+            echo "::error::A separate Adafruit TinyUSB library is installed; it would replace the board package's own"
+            exit 1
+          fi
 
       - name: Build
         run: |
