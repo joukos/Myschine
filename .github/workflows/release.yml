@@ -1,0 +1,75 @@
+# Push a version tag (v1.2.3) and GitHub builds both firmware files from that commit
+# and publishes them as a release. The release notes are the tag's message, so
+# create the tag with notes:
+#   git tag -a v1.2.3 --cleanup=verbatim -F notes.md && git push origin v1.2.3
+# (verbatim keeps Markdown headings, which git would otherwise drop as comments)
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # The sketch folder must be called Myschine, like Myschine.ino
+      - uses: actions/checkout@v4
+        with:
+          path: Myschine
+
+      - name: Host tests
+        run: Myschine/extras/tests/run_tests.sh
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Cache board package and libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-rp2040-6.4.0-libs-1
+
+      # Same versions as the builds made by hand so far
+      - name: Install board package and libraries
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+          arduino-cli core update-index
+          arduino-cli core install rp2040:rp2040@6.4.0
+          arduino-cli lib install "Pico PIO USB@0.7.3" "Adafruit BusIO@1.17.4" \
+            "Adafruit GFX Library@2.0.0" "Adafruit ST7735 and ST7789 Library@1.12.0"
+
+      - name: Build
+        run: |
+          arduino-cli compile --warnings all --output-dir out/pico \
+            --fqbn rp2040:rp2040:rpipico:freq=120,usbstack=tinyusb,flash=2097152_262144 Myschine
+          arduino-cli compile --warnings all --output-dir out/feather \
+            --fqbn rp2040:rp2040:adafruit_feather_usb_host:freq=120,usbstack=tinyusb,flash=8388608_262144 Myschine
+          mkdir -p dist
+          cp out/pico/Myschine.ino.uf2 dist/Myschine-pico.uf2
+          cp out/feather/Myschine.ino.uf2 dist/Myschine-feather.uf2
+
+      - name: Release notes
+        working-directory: Myschine
+        run: |
+          # checkout keeps only a light copy of the tag; fetch it with its message
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > ../notes.md
+          cat >> ../notes.md <<'EOF'
+
+          **Flashing:** hold BOOTSEL on the Pico while plugging it in, then copy `Myschine-pico.uf2` to the RPI-RP2 drive (`Myschine-feather.uf2` for the Adafruit Feather RP2040 USB Host). Settings, layouts and patterns are kept.
+          EOF
+          cat ../notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Myschine ${GITHUB_REF_NAME#v}" --notes-file notes.md

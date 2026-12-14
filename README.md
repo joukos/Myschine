@@ -548,6 +548,16 @@ screens on the PC with the real Adafruit GFX library and saves
 `make_tunes.py`) rebuild the PDFs. They need ReportLab and the DejaVu fonts
 (`/usr/share/fonts/truetype/dejavu/`).
 
+**Releases** are built by GitHub. Pushing a version tag runs
+`.github/workflows/release.yml`: it runs the host tests, builds both `.uf2` files from
+that commit with the pinned board package and libraries, and publishes a release named
+after the tag, with the tag's message as the release notes:
+
+```
+git tag -a v1.2.3 --cleanup=verbatim -F notes.md
+git push origin v1.2.3
+```
+
 **Settings layout.** Settings are a versioned struct in EEPROM (`SETTINGS_VERSION` in
 `app.cpp`). New fields go at the end, with a step in the upgrade chain that fills in
 their defaults, so updating never loses anyone's settings; `test_upgrade` and the
