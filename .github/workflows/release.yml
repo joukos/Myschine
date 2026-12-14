@@ -49,7 +49,10 @@ jobs:
       - name: Host tests
         run: Myschine/extras/tests/run_tests.sh
 
+      # The arduino-cli version the firmware is built and tested with by hand
       - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.1.1
 
       - name: Cache board package and libraries
         uses: actions/cache@v5
@@ -57,7 +60,7 @@ jobs:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: arduino-rp2040-6.4.0-libs-2
+          key: arduino-cli-1.1.1-rp2040-6.4.0-libs-2
 
       # Exactly these versions, and nothing else: --no-deps, because Pico PIO USB lists
       # Adafruit TinyUSB as a dependency, and a separate copy would replace the one
