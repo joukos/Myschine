@@ -1,0 +1,9 @@
+# Build output
+build/
+*.o
+# Firmware builds go on the GitHub Releases page, not in the history
+*.uf2
+# Host test and preview output
+extras/tests/build/
+extras/tests/preview/out/
+__pycache__/
