@@ -129,8 +129,8 @@ drawing never holds up MIDI.
 board in bootloader mode and copy the right file to the `RPI-RP2` drive that appears.
 Both files are built for 120 MHz.
 
-- Feather: hold BOOT and tap RESET, then copy `Myschine-feather.uf2`.
-- Pico or Pico W: hold BOOTSEL while plugging in USB, then copy `Myschine-pico.uf2`.
+- Feather: hold BOOT and tap RESET, then copy `Myschine-<version>-feather.uf2`.
+- Pico or Pico W: hold BOOTSEL while plugging in USB, then copy `Myschine-<version>-pico.uf2`.
   It includes Display Pack support and works with or without the pack.
 
 **From source (Arduino IDE 2):**

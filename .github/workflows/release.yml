@@ -85,9 +85,11 @@ jobs:
             --fqbn rp2040:rp2040:rpipico:freq=120,usbstack=tinyusb,flash=2097152_262144 Myschine
           arduino-cli compile --warnings all --output-dir out/feather \
             --fqbn rp2040:rp2040:adafruit_feather_usb_host:freq=120,usbstack=tinyusb,flash=8388608_262144 Myschine
+          # Named with the version, e.g. Myschine-0.3.0-pico.uf2
           mkdir -p dist
-          cp out/pico/Myschine.ino.uf2 dist/Myschine-pico.uf2
-          cp out/feather/Myschine.ino.uf2 dist/Myschine-feather.uf2
+          cp out/pico/Myschine.ino.uf2 "dist/Myschine-${TAG#v}-pico.uf2"
+          cp out/feather/Myschine.ino.uf2 "dist/Myschine-${TAG#v}-feather.uf2"
+          ls -l dist
 
       - name: Release notes
         working-directory: Myschine
@@ -101,7 +103,7 @@ jobs:
           git tag -l --format='%(contents)' "$TAG" > ../notes.md
           cat >> ../notes.md <<'EOF'
 
-          **Flashing:** hold BOOTSEL on the Pico while plugging it in, then copy `Myschine-pico.uf2` to the RPI-RP2 drive (`Myschine-feather.uf2` for the Adafruit Feather RP2040 USB Host). Settings, layouts and patterns are kept.
+          **Flashing:** hold BOOTSEL on the Pico while plugging it in, then copy the `-pico.uf2` file to the RPI-RP2 drive (the `-feather.uf2` file for the Adafruit Feather RP2040 USB Host). Settings, layouts and patterns are kept.
           EOF
           cat ../notes.md
 
@@ -110,11 +112,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            # Made on the website (its notes stay as written): add the files
-            gh release upload "$TAG" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
-              --repo "$GITHUB_REPOSITORY" --clobber
+            # Made on the website (its notes stay as written), or built again: swap in
+            # the new files, removing any earlier .uf2 files (old names included)
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+              grep '\.uf2$' | while read -r old; do
+                gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes
+              done
+            gh release upload "$TAG" dist/*.uf2 --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/Myschine-pico.uf2 dist/Myschine-feather.uf2 \
-              --repo "$GITHUB_REPOSITORY" --verify-tag \
+            gh release create "$TAG" dist/*.uf2 --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "Myschine ${TAG#v}" --notes-file notes.md
           fi
