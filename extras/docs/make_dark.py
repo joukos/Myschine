@@ -113,7 +113,7 @@ s.append(Spacer(1, 8))
 
 s.append(section("Playing", [
     ("Pads", "Play notes. Bottom-left is the lowest. Root notes light white."),
-    ("Left / Right", "Octave down / up. <b>Shift</b>: semitone. (Not in drum layouts.)"),
+    ("Left / Right", "Octave down / up. <b>Shift</b>: semitone. Custom: held pads, or all."),
     ("Keyboard", "Melodic layouts: Chromatic → Major → Minor"),
     ("Chords (tap)", "Chords on / off: pads play chords (not in drum layouts)"),
     ("Chords + turn", "Chord type: in key in Major / Minor, a shape in others. <b>Shift</b>: inversion"),
@@ -186,7 +186,7 @@ s.append(section("Learn mode (current Custom layout)", [
     ("Shift + Pad Mode", "Start / finish. From another layout, first copies it into the current Custom slot."),
     ("Hit a Mikro pad", "Pick it (it plays)"),
     ("Turn", "Change its note. Plays each note."),
-    ("Left / Right", "Its note an octave down / up"),
+    ("Left / Right", "Its note an octave (<b>Shift</b>: semitone) down / up"),
     ("Shift + turn", "Its own MIDI channel 1–16, or all the way down: the MIDI channel setting"),
     ("Play a note over USB", "Assign the note (not the channel), e.g. hit an HPD-15 pad via the mioXL"),
 ], footnote="Pads with their own channel light in its colour; repeat, sequencer and aftertouch "

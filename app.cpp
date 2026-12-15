@@ -1020,11 +1020,58 @@ void learn_show() {
   ui_dirty = true;
 }
 
+// Is the pad at this position playing (held, or held with Lock)?
+bool pos_sounding(int pos) {
+  for (int i = 0; i < 16; i++)
+    if (pad_pos(i) == pos && pads[i].sounding) return true;
+  return false;
+}
+
+// Learn edits play the new note so you hear it, unless you're playing that pad
+// already (no retrigger while playing live)
 void learn_set(int n, bool audition) {
   S.custom[learn_pos] = (uint8_t)clampv(n, 0, 127);
   settings_changed();
-  if (audition) seq_note_on(learn_pos, 100, micros());
+  if (audition && !pos_sounding(learn_pos)) seq_note_on(learn_pos, 100, micros());
   learn_show();
+}
+
+// Custom layout, Left / Right: move the held pads' notes (none held: all 16 pads) by
+// an octave or (Shift) a semitone. Notes already playing go on unchanged; the new
+// pitch plays from the next hit. Saved into the layout.
+void custom_shift(int semis) {
+  bool held[16] = {false};
+  int nheld = 0;
+  for (int i = 0; i < 16; i++)
+    if (pads[i].on) { held[pad_pos(i)] = true; nheld++; }
+  int lo = 127, hi = 0;
+  for (int pos = 0; pos < 16; pos++) {
+    if (nheld && !held[pos]) continue;
+    int n = S.custom[pos];
+    if (n < lo) lo = n;
+    if (n > hi) hi = n;
+  }
+  char m[32], l[40], b[12];
+  snprintf(b, sizeof b, "%+d", semis);
+  if (lo + semis < 0 || hi + semis > 127) {  // keep the pads' intervals: don't squash at the ends
+    ev("Out of range", "Notes would go past 0-127", b, -1);
+    ui_dirty = true;
+    return;
+  }
+  for (int pos = 0; pos < 16; pos++)
+    if (!nheld || held[pos]) S.custom[pos] = (uint8_t)(S.custom[pos] + semis);
+  settings_changed();
+  const char *what = semis == 12 ? "octave up" : semis == -12 ? "octave down" : semis > 0 ? "semitone up" : "semitone down";
+  if (nheld) {
+    snprintf(m, sizeof m, "%d pad%s %+d", nheld, nheld == 1 ? "" : "s", semis);
+    snprintf(l, sizeof l, "Held pads %s", what);
+  } else {
+    snprintf(m, sizeof m, "All pads %+d", semis);
+    snprintf(l, sizeof l, "Custom %d %s", S.custom_slot + 1, what);
+  }
+  ev(m, l, b, -1);
+  lights_dirty = true;
+  ui_dirty = true;
 }
 
 void learn_note(uint8_t n) { learn_set(n, false); }  // no echo back to the instrument that sent it
@@ -1033,7 +1080,7 @@ void learn_note(uint8_t n) { learn_set(n, false); }  // no echo back to the inst
 void learn_set_ch(int c) {
   S.custom_ch[learn_pos] = (uint8_t)clampv(c, 0, 16);
   settings_changed();
-  seq_note_on(learn_pos, 100, micros());  // hear it on the new channel
+  if (!pos_sounding(learn_pos)) seq_note_on(learn_pos, 100, micros());  // hear it on the new channel
   learn_show();
   lights_dirty = true;
 }
@@ -1893,8 +1940,12 @@ void on_button(uint8_t b, bool down) {
         ui_dirty = true;
         return;
       }
-      if (down && learn_mode) {  // learn: the selected pad's note an octave down / up
-        learn_set((int)S.custom[learn_pos] + (b == BTN_LEFT ? -12 : 12), true);
+      if (down && learn_mode) {  // learn: the selected pad's note an octave (Shift: semitone) down / up
+        learn_set((int)S.custom[learn_pos] + (b == BTN_LEFT ? -1 : 1) * (shift ? 1 : 12), true);
+        return;
+      }
+      if (down && S.layout == LAY_CUSTOM) {  // held pads (or all) an octave / semitone
+        custom_shift((b == BTN_LEFT ? -1 : 1) * (shift ? 1 : 12));
         return;
       }
       if (down) transpose((b == BTN_LEFT ? -1 : 1) * (shift ? 1 : 12));
@@ -2242,7 +2293,7 @@ void render_lights() {
       case BTN_LOCK: br = any_latched() ? B_NORMAL : B_DIM; break;
       case BTN_MASCHINE: br = menu_open ? B_NORMAL : B_DIM; break;
       case BTN_LEFT:
-      case BTN_RIGHT: br = (menu_open || !is_drum_layout(S.layout)) ? B_NORMAL : B_DIM; break;
+      case BTN_RIGHT: br = (menu_open || !is_drum_layout(S.layout) || S.layout == LAY_CUSTOM) ? B_NORMAL : B_DIM; break;
       case BTN_KEYBOARD: br = !is_drum_layout(S.layout) ? B_NORMAL : B_DIM; break;
       case BTN_PAD_MODE: br = learn_mode ? (beat_led ? B_BRIGHT : B_NORMAL) : is_drum_layout(S.layout) ? B_NORMAL : B_DIM; break;
       case BTN_PITCH: br = (S.strip_mode == STRIP_BEND) ? B_NORMAL : B_DIM; break;

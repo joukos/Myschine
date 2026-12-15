@@ -165,7 +165,7 @@ root notes light white, and a pad turns bright while held.
 
 | Control | Does |
 |---|---|
-| **Left / Right** | Octave down / up (**Shift**: semitone). Not in the drum layout |
+| **Left / Right** | Octave down / up (**Shift**: semitone). In Custom layouts: the pads you're holding, or all pads if none (see below). Not in the GM and HPD-15 drum maps |
 | **Keyboard** | Cycle layouts: Chromatic → Major → Minor |
 | **Chords** (tap) | Chords mode on / off (see below) |
 | **Chords + turn** | Chord type; **Shift**: inversion |
@@ -244,8 +244,8 @@ hold Pad Mode and hit an empty pad (that copies Chromatic there), then start lea
 In learn mode:
 
 1. Hit a Mikro pad to pick it (it plays, so you hear what it does).
-2. Set its note: **turn the encoder** (**Left / Right**: octaves; it plays each new
-   note), or **play the note on another instrument** that sends MIDI to the board
+2. Set its note: **turn the encoder** (**Left / Right**: octaves, **Shift**:
+   semitones; it plays each new note, unless you're holding that pad), or **play the note on another instrument** that sends MIDI to the board
    over USB. With the mioXL, route the HPD-15's MIDI out to Myschine, then just hit
    the HPD pad you want. A note played in only sets the note, not the channel.
 3. Optionally give it its own MIDI channel: **Shift + turn**. Turned all the way down,
@@ -254,6 +254,13 @@ In learn mode:
 4. Repeat for other pads, then **Shift + Pad Mode** again to finish.
 
 Learn mode numbers the pads as they're printed on the Mikro (1 = bottom-left).
+
+**Pitching pads while playing** doesn't need learn mode. In a Custom layout, hold one
+or more pads and press **Left / Right** to move just those pads an octave (**Shift**:
+a semitone); with no pads held it moves all 16. Notes already playing go on
+unchanged and the new pitch sounds from the next hit, so nothing retriggers. The
+change is saved into the layout; press the other way to undo it. A move that would
+push a pad past note 0 or 127 is refused rather than squashing the intervals.
 
 With per-pad channels, one Custom layout can play several instruments: say the kick
 on one synth, a few melody pads on another, and percussion on a third. In the Custom
