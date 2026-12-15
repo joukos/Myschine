@@ -122,6 +122,9 @@ void setup() {
 
   Serial1.setTX(PIN_MIDI_TX);
   Serial1.begin(31250);
+  // The TX pin sinks the MIDI loop current: ~5-8 mA per output, so two outputs
+  // (a TRS jack and a DIN socket) need more than the default 4 mA drive.
+  gpio_set_drive_strength(PIN_MIDI_TX, GPIO_DRIVE_STRENGTH_12MA);
 
   // Re-enumerate so the computer sees the MIDI interface if USB was already up.
   if (TinyUSBDevice.mounted()) {

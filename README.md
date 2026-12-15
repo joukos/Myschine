@@ -74,6 +74,12 @@ GP12–20), so the wiring is the same with or without the pack.
 Type B devices have tip and ring swapped. The FM-1 manual doesn't say which type its
 jack is, so if Type A doesn't work, swap tip and ring. Getting it wrong does no harm.
 
+**A DIN socket as well:** wire it as a second output with its own pair of resistors,
+in parallel with the jack: GP0 → 10 Ω → DIN pin 5, 3V3 → 33 Ω → DIN pin 4, GND → DIN
+pin 2. Leave pins 1 and 3 unconnected. Pin numbers are moulded into the socket; on the
+solder side, looking at the pins, they run 1-4-2-5-3 in an arc. Both outputs then send
+the same MIDI. The firmware sets GP0 to 12 mA drive so it can sink both loops.
+
 On the FM-1, set **Note Channel** (Globe mode, page 1) to the bridge's MIDI channel
 (default 1).
 
