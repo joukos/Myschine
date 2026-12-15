@@ -30,7 +30,7 @@ int main() {
   uint8_t back[40]; EEPROM.get(0, back);
   // open settings and walk to "Note LED": it is item index 19 (after Pad colour)
   press(BTN_MASCHINE);
-  turn(19);
+  turn(20);
   press(BTN_LEFT); press(BTN_LEFT); press(BTN_LEFT);
   printf("after 3x Left: %d\n", g_led_level); assert(g_led_level == 4);
   for (int i = 0; i < 9; i++) press(BTN_LEFT);
@@ -40,6 +40,6 @@ int main() {
   run(100);
   EEPROM.get(0, back);
   printf("saved: version %d channel %d layout %d custom[0] %d led %d\n", back[1], back[2] + 1, back[3], back[23], back[39]);
-  assert(back[1] == 11 && back[2] == 9 && back[3] == 4 && back[23] == 40 && back[39] == 1);
+  assert(back[1] == 12 && back[2] == 9 && back[3] == 4 && back[23] == 40 && back[39] == 1);
   printf("ALL LED CHECKS PASSED\n");
 }

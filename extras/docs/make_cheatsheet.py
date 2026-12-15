@@ -137,7 +137,8 @@ s.append(section("Sequencer: transport", [
     ("Play", "Start from step 1 / stop. Pulses on the beat."),
     ("Stop", "Stop"),
     ("Restart", "Back to step 1 (internal tempo only)"),
-    ("Rec", "Record live playing onto the nearest step; starts playback. Works with note repeat."),
+    ("Rec", "Record live playing, held lengths too; starts playback. Works with note repeat."),
+    ("Shift + Rec", "Quantize on (nearest step) / off (exact timing)"),
     ("Erase + pad", "Clear that sound's steps"),
     ("Shift + Erase", "Clear the whole pattern"),
     ("Mute / Solo + pad", "Mute / solo that sound. <b>Shift</b> + Mute / Solo: clear all."),
@@ -147,6 +148,7 @@ s.append(section("Sequencer: transport", [
 s.append(section("Step mode", [
     ("Step", "Step mode on / off"),
     ("Pads", "16 steps of the shown page, top-left first. Tap to set / clear; tap strength = velocity."),
+    ("Hold step + turn", "Note length in steps (<b>Shift</b>: sixths). Below the shortest: Note gate."),
     ("Left / Right", "Previous / next page of 16 steps (Follow turns off)"),
     ("Shift + Left / Right", "Transpose a semitone"),
     ("Follow", "Page follows the playhead (on by default)"),
@@ -168,7 +170,7 @@ s.append(section("Settings & system", [
     ("Pad input (setting)", "USB notes 36–51 play pads 1–16 through the current layout. Channels: L/R last, <b>Shift</b> + L/R first."),
 ], footnote="Items: MIDI channel · Pad layout · Root note · Velocity curve · Fixed velocity · "
             "Fixed vel value · Aftertouch · Touch strip · Strip CC · Repeat rate · Tempo · Note gate · "
-            "Repeat velocity · Swing · Clock source · Clock out · Button CCs · MIDI outputs · Pad colour · Note LED (pack flash: Off, 1–7) · "
+            "Repeat velocity · Swing · Rec quantize · Clock source · Clock out · Button CCs · MIDI outputs · Pad colour · Note LED (pack flash: Off, 1–7) · "
             "USB → DIN thru · Pad input · Pad input channels · Mikro USB (stall counter) · Factory reset"))
 
 s.append(section("Pico Display Pack buttons", [

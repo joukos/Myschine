@@ -121,6 +121,9 @@ void render(Region r) {
           if (v) {
             int vh = 4 + (h - 4) * v / 127;
             fb->fillRect(x, y + h - vh, cw, vh, ph ? WHITE : acc.rgb565);
+          } else if (model.tail & (1u << i)) {  // a longer note goes on: a band from the left
+            fb->fillRect(x - gap - ((i % 4 == 0) ? group : 0), y + h - 6, cw + gap + ((i % 4 == 0) ? group : 0), 4,
+                         ph ? WHITE : acc.rgb565);
           }
           if (ph) fb->fillRect(x, y + h + 2, cw, 3, WHITE);
         }
@@ -170,7 +173,7 @@ void on_new_model(const UiModel &old, const UiModel &m) {
   region_dirty[R_LABEL] |= all || strcmp(old.label, m.label);
   region_dirty[R_BIG] |= all || strcmp(old.big, m.big) || old.grid != m.grid ||
                          old.playhead != m.playhead || old.grid_len != m.grid_len ||
-                         memcmp(old.vel, m.vel, sizeof m.vel);
+                         memcmp(old.vel, m.vel, sizeof m.vel) || old.tail != m.tail;
   region_dirty[R_BAR] |= all || old.bar != m.bar || old.at != m.at;
   region_dirty[R_STATUS] |= all || strcmp(old.status, m.status);
   region_dirty[R_FOOTER] |= all || strcmp(old.footer, m.footer);

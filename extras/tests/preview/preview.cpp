@@ -43,6 +43,7 @@ int main() {
   dump("5_custom_layouts"); release(BTN_PAD_MODE); run(10);
   press(BTN_STEP); run(5); release(BTN_STEP); run(5);
   for (int i : {0, 4, 8, 12}) { pad(i, PAD_NOTE_ON, 3000); run(5); pad(i, PAD_NOTE_OFF, 0); run(5); }
+  pad(8, PAD_NOTE_ON, 3000); run(5); turn(2); pad(8, PAD_NOTE_OFF, 0); run(5);  // step 9: 2 steps long
   press(BTN_PLAY); run(5); release(BTN_PLAY); run(700);
   dump("6_step_sequencer");
   press(BTN_PLAY); run(5); release(BTN_PLAY); run(5);

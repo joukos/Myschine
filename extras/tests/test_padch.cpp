@@ -138,7 +138,7 @@ int main() {
   run(6000);
   uint8_t back[56]; EEPROM.get(0, back);
   printf("saved: version %d, layout %d, LED %d, pad channels %d %d %d\n", back[1], back[3], back[39], back[40], back[41], back[42]);
-  assert(back[1] == 11 && back[3] == 5 && back[39] == 3 && back[40] == 3 && back[41] == 10 && back[42] == 0);
+  assert(back[1] == 12 && back[3] == 5 && back[39] == 3 && back[40] == 3 && back[41] == 10 && back[42] == 0);
 
   // Learning again from another layout starts fresh: all pads back on the MIDI channel
   tap(BTN_KEYBOARD);  // a melodic layout

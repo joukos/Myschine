@@ -45,7 +45,7 @@ int main() {
   run(5000);
   Settings_reload_check: {
     uint8_t buf[64]; EEPROM.get(0, buf);
-    printf("saved settings version %d\n", buf[1]); assert(buf[1] == 11);
+    printf("saved settings version %d\n", buf[1]); assert(buf[1] == 12);
   }
   // Pad Mode cycles Custom -> GM; learn again from GM copies GM into custom
   tap(BTN_PAD_MODE); assert(hit_note(12) == 36);

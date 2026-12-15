@@ -104,7 +104,7 @@ int main() {
   auto &f = g_files[STORAGE_LAYOUTS];
   uint16_t used = (uint16_t)(f[2] | (f[3] << 8));
   printf("saved: version %d, slot %d, layouts file %zu bytes, used slots 0x%04x\n", back[1], back[56] + 1, f.size(), used);
-  assert(back[1] == 11 && back[3] == 5 && back[56] == 6 && f.size() == 4 + 2 * 16 * 16);
+  assert(back[1] == 12 && back[3] == 5 && back[56] == 6 && f.size() == 4 + 2 * 16 * 16);
   assert(used == ((1 << 0) | (1 << 1) | (1 << 4) | (1 << 6)));
 
   // Restart: everything comes back

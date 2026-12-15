@@ -49,7 +49,7 @@ int main() {
   assert(notes_in(since(a)) == 0);
 
   // Settings: Pad input (item 22) On; channels (item 23) down to just 10
-  tap(BTN_MASCHINE); turn(21); tap(BTN_RIGHT);
+  tap(BTN_MASCHINE); turn(22); tap(BTN_RIGHT);
   turn(1);
   for (int i = 0; i < 6; i++) tap(BTN_LEFT);                              // 1-10
   press(BTN_SHIFT, true); run(3); for (int i = 0; i < 9; i++) tap(BTN_RIGHT); press(BTN_SHIFT, false); run(3);  // 10
@@ -133,7 +133,7 @@ int main() {
   run(5000);
   uint8_t back[61]; EEPROM.get(0, back);
   printf("saved: version %d, pad input %d, channels %d-%d\n", back[1], back[58], back[59] + 1, back[60] + 1);
-  assert(back[1] == 11 && back[58] == 1 && back[59] == 9 && back[60] == 9);
+  assert(back[1] == 12 && back[58] == 1 && back[59] == 9 && back[60] == 9);
 
   // ---- Thru filter (core 0): channel 10, notes 36-51 are left out ----
   const uint8_t in[] = {

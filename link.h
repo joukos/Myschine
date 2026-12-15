@@ -39,6 +39,7 @@ struct UiModel {
   int8_t playhead;  // step being played, -1 = stopped
   int8_t grid_len;  // cells in use (the rest are past the pattern end); 0 means 16
   uint8_t vel[16];  // step velocities of the selected sound, 0 = empty
+  uint16_t tail;    // steps a longer note reaches into (bit per cell)
 };
 void ui_publish(const UiModel &m);           // core 1
 bool ui_fetch(UiModel *m, uint32_t *seen);   // core 0: true if newer than *seen

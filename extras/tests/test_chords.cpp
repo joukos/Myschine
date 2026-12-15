@@ -148,6 +148,6 @@ int main() {
   run(5000);
   uint8_t back[65]; EEPROM.get(0, back);
   printf("saved: version %d, chords %d shape %d kind %d inversion %d\n", back[1], back[61], back[62], back[63], back[64]);
-  assert(back[1] == 11 && back[61] == 1 && back[62] == 0 && back[63] == 0 && back[64] == 1);
+  assert(back[1] == 12 && back[61] == 1 && back[62] == 0 && back[63] == 0 && back[64] == 1);
   printf("ALL CHORD CHECKS PASSED\n");
 }

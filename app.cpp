@@ -29,10 +29,11 @@ enum ClockSrc : uint8_t { CLK_AUTO, CLK_INTERNAL, CLK_COUNT };
 
 constexpr uint8_t SETTINGS_MAGIC = 0x4d;
 constexpr uint8_t LED_LEVELS = 8;  // note LED brightness: off + 7 levels
-constexpr uint8_t SETTINGS_VERSION = 11;  // 2: note repeat, 3: clock, 4: patterns + swing, 5: custom map,
+constexpr uint8_t SETTINGS_VERSION = 12;  // 2: note repeat, 3: clock, 4: patterns + swing, 5: custom map,
                                          // 6: note LED brightness, 7: custom channel per pad,
                                          // 8: 16 Custom layouts (current slot), 9: clock out,
-                                         // 10: pad input, 11: chords
+                                         // 10: pad input, 11: chords,
+                                         // 12: record quantize
 
 struct Settings {
   uint8_t magic, version;
@@ -78,6 +79,8 @@ struct Settings {
   uint8_t chord_q;       // chord shape in Chromatic / Custom (ChordShape)
   uint8_t chord_s;       // chord kind in Major / Minor: triads, sevenths, power (ChordKind)
   uint8_t chord_inv;     // inversion: 0 = root position, 1..3
+  // version 12
+  uint8_t rec_quant;     // live recording: 1 = hits snap to the nearest step, 0 = exact timing
 };
 
 const Settings DEFAULTS = {
@@ -96,6 +99,7 @@ const Settings DEFAULTS = {
   /*clock_out*/ 0,
   /*pad_in*/ 0, /*pad_in_lo*/ 0, /*pad_in_hi*/ 15,
   /*chords*/ 0, /*chord_q*/ 0, /*chord_s*/ 0, /*chord_inv*/ 0,
+  /*rec_quant*/ 1,
 };
 
 Settings S;
@@ -242,10 +246,21 @@ int learn_pos = 0;  // pad position being set (0 = bottom-left)
 // 16 patterns of 1..64 sixteenth-note steps. A "track" is a pad position (0 =
 // bottom-left pad, like the note layout), so each track plays whatever note
 // that pad plays in the current layout. vel[track][step] = velocity, 0 = empty.
+// Timing within a step is in 1/96ths of a step (STEP_RES): off = how long after the
+// step the note starts (recorded without quantize), len = how long it lasts
+// (0 = the Note gate setting).
 constexpr int MAX_STEPS = 64;
 constexpr int NUM_PATTERNS = 16;
 constexpr uint8_t PATTERN_MAGIC = 0x50;
+constexpr int STEP_RES = 96;
+constexpr int MAX_NOTE_LEN = MAX_STEPS * STEP_RES;  // four bars
 struct Pattern {
+  uint8_t magic, version, length, reserved;
+  uint8_t vel[16][MAX_STEPS];
+  uint8_t off[16][MAX_STEPS];
+  uint16_t len[16][MAX_STEPS];
+};
+struct PatternV1 {  // before note lengths: loaded and converted
   uint8_t magic, version, length, reserved;
   uint8_t vel[16][MAX_STEPS];
 };
@@ -304,6 +319,19 @@ bool seq_sounding[16];
 uint8_t seq_note[16][4], seq_nnotes[16];  // notes each sequencer track has sounding
 uint8_t seq_chan[16];  // channel each sequencer note went out on
 uint32_t seq_off_us[16];
+// Steps recorded without quantize start a little after their step: waiting here
+uint16_t seq_pend = 0;          // tracks with a note waiting
+uint32_t seq_pend_at[16];
+uint8_t seq_pend_vel[16];
+uint16_t seq_pend_len[16];
+// Live recording: where each held pad's note went, so releasing it sets the length
+int8_t rec_step[16];            // step, or -1
+uint8_t rec_pat[16];
+uint32_t rec_start_us[16];
+// Step mode: the step pad being held (hold + turn = note length; release clears a
+// step that was already on, unless the length was changed)
+int step_hold = -1, step_hold_pad = -1;
+bool step_hold_was_on = false, step_hold_turned = false;
 uint8_t chan_at[16];  // channel pressure last sent, per MIDI channel
 uint32_t channel_at_ms = 0;
 bool channel_at_pending = false;
@@ -440,7 +468,7 @@ bool valid(const Settings &s) {
          s.rep_vel < RV_COUNT && s.clock_src < CLK_COUNT && s.swing >= 50 && s.swing <= 75 &&
          s.cur_pattern < 16 && s.sel_track < 16 && custom_ok(s) && s.led_level < LED_LEVELS && s.custom_slot < 16 && s.clock_out < 2 &&
          s.pad_in < 2 && s.pad_in_lo <= s.pad_in_hi && s.pad_in_hi < 16 &&
-         s.chords < 2 && s.chord_q < CQ_COUNT && s.chord_s < CK_COUNT && s.chord_inv < 4;
+         s.chords < 2 && s.chord_q < CQ_COUNT && s.chord_s < CK_COUNT && s.chord_inv < 4 && s.rec_quant < 2;
 }
 
 void settings_changed() {
@@ -708,7 +736,7 @@ uint8_t repeat_velocity(const Pad &p) {
   return velocity_from(p.pressure);
 }
 
-void record_hit(int track, uint8_t vel, uint32_t now);
+void record_hit(int track, uint8_t vel, uint32_t now, bool held);
 int pad_index_of(const Pad &p) { return (int)(&p - pads); }
 int pad_pos(int idx);
 
@@ -720,7 +748,7 @@ void repeat_fire(uint32_t now) {
     uint8_t v = repeat_velocity(p);
     pad_note_on(p, v);
     p.off_due_us = now + gate;
-    record_hit(pad_pos(pad_index_of(p)), v, now);
+    record_hit(pad_pos(pad_index_of(p)), v, now, false);
   }
 }
 
@@ -736,12 +764,13 @@ void seq_note_off(int t) {
 
 void seq_all_off() {
   for (int t = 0; t < 16; t++) seq_note_off(t);
+  seq_pend = 0;
 }
 
 int pad_note(int idx);
 int chord_for(int idx, uint8_t out[4], char *name = nullptr, size_t name_sz = 0);
 
-void seq_note_on(int t, uint8_t vel, uint32_t now) {
+void seq_note_on(int t, uint8_t vel, uint32_t now, uint16_t len = 0) {
   uint8_t notes[4];
   int k = chord_for(pad_pos(t), notes);
   if (k == 0) return;
@@ -752,8 +781,21 @@ void seq_note_on(int t, uint8_t vel, uint32_t now) {
   seq_sounding[t] = true;
   memcpy(seq_note[t], notes, 4);
   seq_nnotes[t] = (uint8_t)k;
-  seq_off_us[t] = now + gate_for(seq_step_len());
+  uint32_t g = gate_for(seq_step_len());
+  if (len) {
+    g = (uint32_t)((uint64_t)seq_step_len() * len / STEP_RES);
+    if (g < 3000) g = 3000;  // at least 3 ms
+  }
+  seq_off_us[t] = now + g;
   lights_dirty = true;
+}
+
+// Play a note that was waiting for its exact time (recorded without quantize)
+void seq_pend_fire(int t, uint32_t now) {
+  seq_pend &= (uint16_t)~(1u << t);
+  if (!track_audible(t)) return;
+  if (pads[pad_pos(t)].on && repeat_active()) return;
+  seq_note_on(t, seq_pend_vel[t], now, seq_pend_len[t]);
 }
 
 void seq_fire_step(int step, uint32_t now) {
@@ -763,11 +805,20 @@ void seq_fire_step(int step, uint32_t now) {
   for (int t = 0; t < 16; t++) {
     if (seq_skip & (1u << t)) continue;  // just recorded live; don't play it twice
     if (!track_audible(t)) continue;     // muted, or another sound is soloed
+    if (seq_pend & (1u << t)) seq_pend_fire(t, now);  // late note of an earlier step: now
     uint8_t v = CP().vel[t][step];
     if (!v) continue;
     // A pad held with note repeat on plays live instead of the pattern
     if (pads[pad_pos(t)].on && repeat_active()) continue;
-    seq_note_on(t, v, now);
+    uint8_t off = CP().off[t][step];
+    if (off) {  // recorded without quantize: a little after the step
+      seq_pend |= (uint16_t)(1u << t);
+      seq_pend_at[t] = now + (uint32_t)((uint64_t)seq_step_len() * off / STEP_RES);
+      seq_pend_vel[t] = v;
+      seq_pend_len[t] = CP().len[t][step];
+    } else {
+      seq_note_on(t, v, now, CP().len[t][step]);
+    }
   }
   seq_skip = 0;
   if (step_mode && seq_follow) step_page = step / 16;
@@ -804,10 +855,30 @@ void seq_step_due(uint32_t now) {
   }
 }
 
-// Record a hit into the pattern, on the nearest step (swing taken into account)
-void record_hit(int track, uint8_t vel, uint32_t now) {
-  if (!seq_rec || !seq_running || track < 0 || track > 15) return;
+// Record a hit into the pattern: on the nearest step (swing taken into account), or
+// with Rec quantize off on the step just played, with how long after it the hit came.
+// held: a pad press whose release will set the note's length (not a note repeat hit).
+void record_hit(int track, uint8_t vel, uint32_t now, bool held) {
+  if (track < 0 || track > 15) return;
+  rec_step[track] = -1;
+  if (!seq_rec || !seq_running) return;
   int len = pat_len();
+  if (!S.rec_quant) {
+    int s2 = seq_step < len ? seq_step : 0;
+    uint32_t off = (uint32_t)((uint64_t)(now - seq_step_us) * STEP_RES / seq_step_len());
+    if (off > 255) off = 255;
+    seq_pend &= (uint16_t)~(1u << track);  // a waiting note of the step being replaced
+    CP().vel[track][s2] = vel;
+    CP().off[track][s2] = (uint8_t)off;
+    CP().len[track][s2] = 0;
+    if (held) {
+      rec_step[track] = (int8_t)s2;
+      rec_pat[track] = S.cur_pattern;
+      rec_start_us[track] = now;
+    }
+    pattern_changed();
+    return;
+  }
   int next = (pending_step >= 0) ? pending_step : (seq_next >= len ? 0 : seq_next);
   uint32_t next_at = (pending_step >= 0) ? pending_at_us
                    : seq_nominal_us + seq_step_len() + ((next & 1) && S.swing > 50 ? swing_delay_us() : 0);
@@ -818,6 +889,28 @@ void record_hit(int track, uint8_t vel, uint32_t now) {
   }
   if (s2 >= len) s2 = 0;
   CP().vel[track][s2] = vel;
+  CP().off[track][s2] = 0;
+  CP().len[track][s2] = 0;
+  if (held) {
+    rec_step[track] = (int8_t)s2;
+    rec_pat[track] = S.cur_pattern;
+    rec_start_us[track] = now;
+  }
+  pattern_changed();
+}
+
+// A recorded pad was let go: its note lasts as long as it was held
+void record_release(int track, uint32_t now) {
+  if (track < 0 || track > 15 || rec_step[track] < 0) return;
+  int s2 = rec_step[track];
+  rec_step[track] = -1;
+  if (rec_pat[track] != S.cur_pattern || !seq_running) return;
+  uint64_t l = (uint64_t)(now - rec_start_us[track]) * STEP_RES / seq_step_len();
+  if (l < 1) l = 1;
+  if (l > MAX_NOTE_LEN) l = MAX_NOTE_LEN;
+  Pattern &pt = pats[rec_pat[track]];
+  if (!pt.vel[track][s2]) return;
+  pt.len[track][s2] = (uint16_t)l;
   pattern_changed();
 }
 
@@ -1170,6 +1263,8 @@ void layout_pad(int idx) {
 }
 
 // Pad pressed in step mode, or with Select / Erase held
+void step_show_len(int step);
+
 void seq_pad(int idx, uint16_t val) {
   int pos = pad_pos(idx);
   int n = pad_note(idx);
@@ -1197,7 +1292,9 @@ void seq_pad(int idx, uint16_t val) {
     return;
   }
   if (btn_down[BTN_ERASE]) {  // clear this sound's steps
-    for (int s2 = 0; s2 < MAX_STEPS; s2++) CP().vel[pos][s2] = 0;
+    memset(CP().vel[pos], 0, sizeof CP().vel[pos]);
+    memset(CP().off[pos], 0, sizeof CP().off[pos]);
+    memset(CP().len[pos], 0, sizeof CP().len[pos]);
     snprintf(m, sizeof m, "Cleared %s", nn);
     ev(m, "Steps cleared", nn, -1);
     pattern_changed();
@@ -1220,17 +1317,99 @@ void seq_pad(int idx, uint16_t val) {
     ui_dirty = true;
     return;
   }
+  // A step that's on is cleared when the pad is let go (step_release), so holding
+  // it and turning the encoder can change its length instead.
   uint8_t &v = CP().vel[S.sel_track][step];
-  v = v ? 0 : velocity_from(val);
+  step_hold = step;
+  step_hold_pad = idx;
+  step_hold_was_on = v != 0;
+  step_hold_turned = false;
+  if (v) {
+    step_show_len(step);
+    return;
+  }
+  v = velocity_from(val);
+  CP().off[S.sel_track][step] = 0;
+  CP().len[S.sel_track][step] = 0;
   int tn = pad_note(pad_pos(S.sel_track));
   if (tn >= 0) note_name(tn, nn, sizeof nn);
   char l[32], b[12];
-  snprintf(m, sizeof m, "Step %d %s", step + 1, v ? "on" : "off");
+  snprintf(m, sizeof m, "Step %d on", step + 1);
   snprintf(l, sizeof l, "%s  step %d", nn, step + 1);
-  if (v) snprintf(b, sizeof b, "Vel %d", v);
-  else snprintf(b, sizeof b, "Off");
-  ev(m, l, b, v ? v : -1);
+  snprintf(b, sizeof b, "Vel %d", v);
+  ev(m, l, b, v);
   pattern_changed();
+}
+
+// A step pad was let go: clear the step if it was on before, unless its length
+// was changed while it was held
+void step_release(int idx) {
+  if (idx != step_hold_pad) return;
+  int step = step_hold;
+  step_hold = step_hold_pad = -1;
+  if (!step_hold_was_on || step_hold_turned || step >= pat_len()) return;
+  int t = S.sel_track;
+  CP().vel[t][step] = 0;
+  CP().off[t][step] = 0;
+  CP().len[t][step] = 0;
+  char m[24], l[32], nn[12] = "-";
+  int tn = pad_note(pad_pos(t));
+  if (tn >= 0) note_name(tn, nn, sizeof nn);
+  snprintf(m, sizeof m, "Step %d off", step + 1);
+  snprintf(l, sizeof l, "%s  step %d", nn, step + 1);
+  ev(m, l, "Off", -1);
+  pattern_changed();
+}
+
+// Note length as text: "Gate" (the Note gate setting) or steps, e.g. "2.5 st"
+void len_text(uint16_t len, char *b, size_t n, bool long_form) {
+  if (!len) {
+    snprintf(b, n, "%s", long_form ? "Note gate" : "Gate");
+    return;
+  }
+  int tenths = (len * 10 + STEP_RES / 2) / STEP_RES;
+  if (tenths < 1) tenths = 1;
+  snprintf(b, n, "%d.%d%s", tenths / 10, tenths % 10, long_form ? (tenths == 10 ? " step" : " steps") : " st");
+}
+
+void step_show_len(int step) {
+  uint16_t len = CP().len[S.sel_track][step];
+  char m[48], l[48], b[16], lt[16];
+  len_text(len, lt, sizeof lt, true);
+  snprintf(m, sizeof m, "Step %d: %s", step + 1, lt);
+  snprintf(l, sizeof l, "Note length, step %d", step + 1);
+  len_text(len, b, sizeof b, false);
+  ev(m, l, b, -1);
+}
+
+// Hold a step + turn: its length, in whole steps (Shift: sixths of a step).
+// Below the shortest comes "Gate": the Note gate setting.
+void step_turn(int d) {
+  int step = step_hold;
+  if (step < 0 || step >= pat_len()) return;
+  uint16_t &len = CP().len[S.sel_track][step];
+  if (!CP().vel[S.sel_track][step]) return;
+  step_hold_turned = true;
+  int unit = shift ? STEP_RES / 6 : STEP_RES;
+  int l = len;
+  if (d > 0) l = (l / unit + 1) * unit;
+  else l = l > 0 ? ((l - 1) / unit) * unit : 0;
+  len = (uint16_t)clampv(l, 0, MAX_NOTE_LEN);
+  step_show_len(step);
+  pattern_changed();
+}
+
+// Steps a long note of the selected sound reaches into (bit per step): they light
+// dimly in step mode
+uint64_t tail_mask() {
+  uint64_t m = 0;
+  int t = S.sel_track, n = pat_len();
+  for (int s2 = 0; s2 < n; s2++) {
+    if (!CP().vel[t][s2]) continue;
+    int end = CP().len[t][s2] ? CP().off[t][s2] + CP().len[t][s2] : 0;
+    for (int k = s2 + 1; k < n && (k - s2) * STEP_RES < end && !CP().vel[t][k]; k++) m |= 1ULL << k;
+  }
+  return m;
 }
 
 // midi_vel >= 0: a note from USB (Pad input) playing the pad, with that velocity
@@ -1251,7 +1430,10 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
 
   // Presses used by step mode, Select + pad or Erase + pad don't play notes
   if (p.consumed && !from_midi) {
-    if (up) p.consumed = false;
+    if (up) {
+      p.consumed = false;
+      step_release(idx);
+    }
     return;
   }
   if (down && !p.on && !from_midi && (step_mode || btn_down[BTN_SELECT] || btn_down[BTN_ERASE] || btn_down[BTN_PATTERN] ||
@@ -1289,7 +1471,7 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
       learn_pos = pad_pos(idx);
       learn_show();
     }
-    record_hit(S.sel_track, v, micros());
+    record_hit(S.sel_track, v, micros(), !repeat_active());
     if (repeat_active()) {
       uint32_t now = micros();
       if (nr_held) nr_used = true;
@@ -1321,6 +1503,7 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
     p.on = false;
     p.at_pending = -1;
     pad_note_off(p);
+    record_release(pad_pos(idx), micros());
     if (S.aftertouch == AT_CHANNEL) update_channel_pressure(true);
     ui_dirty = true;
   } else if (evt == PAD_AFTERTOUCH && p.on && S.aftertouch != AT_OFF) {
@@ -1411,13 +1594,13 @@ void strip_event(uint8_t raw) {
 
 enum MenuId {
   M_CHANNEL, M_LAYOUT, M_ROOT, M_VELCURVE, M_FIXED_ON, M_FIXED_VAL, M_AT, M_STRIP,
-  M_STRIP_CC, M_RATE, M_BPM, M_GATE, M_REPVEL, M_SWING, M_CLOCK, M_CLOCK_OUT, M_BTN_CC, M_OUTPUTS, M_COLOR, M_LED, M_THRU, M_PAD_IN, M_PAD_IN_CH,
+  M_STRIP_CC, M_RATE, M_BPM, M_GATE, M_REPVEL, M_SWING, M_QUANT, M_CLOCK, M_CLOCK_OUT, M_BTN_CC, M_OUTPUTS, M_COLOR, M_LED, M_THRU, M_PAD_IN, M_PAD_IN_CH,
   M_DIAG, M_RESET, M_COUNT
 };
 const char *const MENU_NAMES[M_COUNT] = {
   "MIDI channel", "Pad layout", "Root note", "Velocity curve", "Fixed velocity",
   "Fixed vel value", "Aftertouch", "Touch strip", "Strip CC number", "Repeat rate",
-  "Tempo (BPM)", "Note gate", "Repeat velocity", "Swing", "Clock source", "Clock out", "Button CCs",
+  "Tempo (BPM)", "Note gate", "Repeat velocity", "Swing", "Rec quantize", "Clock source", "Clock out", "Button CCs",
   "MIDI outputs", "Pad colour", "Note LED", "USB -> DIN thru", "Pad input", "Pad input channels", "Mikro USB", "Factory reset"};
 
 struct Range { uint8_t *f; int lo, hi; bool wrap; };
@@ -1438,6 +1621,7 @@ Range menu_range(int id) {
     case M_GATE:      return {&S.rep_gate, 0, NUM_GATES - 1, true};
     case M_REPVEL:    return {&S.rep_vel, 0, RV_COUNT - 1, true};
     case M_SWING:     return {&S.swing, 50, 75, false};
+    case M_QUANT:     return {&S.rec_quant, 0, 1, true};
     case M_CLOCK:     return {&S.clock_src, 0, CLK_COUNT - 1, true};
     case M_CLOCK_OUT: return {&S.clock_out, 0, 1, true};
     case M_BTN_CC:    return {&S.button_ccs, 0, 1, true};
@@ -1466,6 +1650,7 @@ void menu_value_text(int id, char *b, size_t n) {
     case M_GATE:      snprintf(b, n, "%s", GATE_NAMES[S.rep_gate]); break;
     case M_REPVEL:    snprintf(b, n, "%s", REPVEL_NAMES[S.rep_vel]); break;
     case M_SWING:     if (S.swing == 50) snprintf(b, n, "Off (50%%)"); else snprintf(b, n, "%d%%", S.swing); break;
+    case M_QUANT:     snprintf(b, n, "%s", S.rec_quant ? "On (nearest step)" : "Off (exact timing)"); break;
     case M_CLOCK:     snprintf(b, n, "%s", CLOCK_NAMES[S.clock_src]); break;
     case M_CLOCK_OUT: snprintf(b, n, "%s", S.clock_out ? "On" : "Off"); break;
     case M_BTN_CC:    snprintf(b, n, "%s", S.button_ccs ? "On" : "Off"); break;
@@ -1713,6 +1898,13 @@ void on_button(uint8_t b, bool down) {
       if (down && seq_running) seq_stop();
       return;
     case BTN_REC:
+      if (down && shift) {  // Shift + Rec: record quantize on / off
+        S.rec_quant = !S.rec_quant;
+        settings_changed();
+        ev(S.rec_quant ? "Quantize on" : "Quantize off", "Rec quantize",
+           S.rec_quant ? "On" : "Off", -1);
+        return;
+      }
       if (down) {
         seq_rec = !seq_rec;
         if (seq_rec && !seq_running) seq_start();
@@ -1733,6 +1925,8 @@ void on_button(uint8_t b, bool down) {
       if (down && shift) {  // Shift + Erase: clear the whole pattern
         seq_all_off();
         memset(CP().vel, 0, sizeof CP().vel);
+        memset(CP().off, 0, sizeof CP().off);
+        memset(CP().len, 0, sizeof CP().len);
         ev("Pattern cleared", "Sequencer", "Cleared", -1);
         pattern_changed();
       }
@@ -1756,7 +1950,11 @@ void on_button(uint8_t b, bool down) {
           ev("Max 64 steps", "Can't double: max 64 steps", "64", -1);
           ui_dirty = true;
         } else {
-          for (int t = 0; t < 16; t++) memcpy(&CP().vel[t][len], &CP().vel[t][0], len);
+          for (int t = 0; t < 16; t++) {
+            memcpy(&CP().vel[t][len], &CP().vel[t][0], len);
+            memcpy(&CP().off[t][len], &CP().off[t][0], len);
+            memcpy(&CP().len[t][len], &CP().len[t][0], len * sizeof CP().len[t][0]);
+          }
           set_length(len * 2);
         }
       }
@@ -1851,6 +2049,10 @@ void on_encoder(int d) {
   if (learn_mode && !menu_open) {  // learn: the selected pad's note (Shift: its channel)
     if (shift) learn_set_ch((int)S.custom_ch[learn_pos] + d);
     else learn_set((int)S.custom[learn_pos] + d, true);
+    return;
+  }
+  if (step_mode && step_hold >= 0) {  // hold a step + turn: its note length
+    step_turn(d);
     return;
   }
   if (btn_down[BTN_PATTERN]) {  // Pattern + turn: length in bars (Shift: single steps)
@@ -2015,12 +2217,14 @@ void render_lights() {
   // Step mode: pads are the 16 steps of the selected sound. Filled steps in the
   // pad colour, empty ones dark except the first of each beat, playhead white.
   if (step_mode) {
+    uint64_t tails = tail_mask();
     for (int i = 0; i < 16; i++) {
       int st = step_page * 16 + i;
       uint8_t byte = 0;
       if (st < pat_len()) {
         uint8_t v = CP().vel[S.sel_track][st];
         if (v) byte = (uint8_t)((S.pad_color << 2) | (v >= 100 ? 3 : v >= 50 ? 2 : 1));
+        else if (tails & (1ULL << st)) byte = (uint8_t)(root_col << 2);  // a long note goes on
         else if (i % 4 == 0) byte = (uint8_t)(S.pad_color << 2);
         if (seq_running && st == seq_step) byte = (uint8_t)((root_col << 2) | 3);
       }
@@ -2200,11 +2404,14 @@ void draw_screen() {
     snprintf(title, sizeof title, "STEP %s P%d pg%d/%d%s", nn, S.cur_pattern + 1, step_page + 1, pages,
              seq_running ? (seq_rec ? " R" : " >") : "");
     scr.print(title);
-    // 16 cells: filled = step on, dot = off, line under the playhead
+    // 16 cells: filled = step on, dot = off, line under the playhead; a long note
+    // continues as a line through the cells it reaches into
+    uint64_t tails = tail_mask();
     for (int i = 0; i < 16; i++) {
       int st = step_page * 16 + i, x = i * 8 + 1;
       if (st >= pat_len()) continue;
       if (CP().vel[S.sel_track][st]) scr.fillRect(x, 11, 6, 6, 1);
+      else if (tails & (1ULL << st)) scr.fillRect(x - 2, 13, 8, 2, 1);
       else if (i % 4 == 0) scr.drawRect(x, 11, 6, 6, 1);
       else scr.drawPixel(x + 2, 14, 1);
       if (seq_running && st == seq_step) scr.drawFastHLine(x - 1, 19, 8, 1);
@@ -2376,6 +2583,7 @@ void build_model(UiModel &m, bool connected) {
     int ph = seq_step - step_page * 16;
     m.playhead = (seq_running && ph >= 0 && ph < 16) ? (int8_t)ph : (int8_t)-1;
     memcpy(m.vel, &CP().vel[S.sel_track][step_page * 16], 16);
+    m.tail = (uint16_t)(tail_mask() >> (step_page * 16));
     m.bar = -1;
     if (seq_running)
       snprintf(m.status, sizeof m.status, "%s  %d / %d", seq_rec ? "Recording" : "Playing", seq_step + 1, pat_len());
@@ -2519,6 +2727,7 @@ bool layouts_valid() {
 }
 
 void app_init() {
+  memset(rec_step, -1, sizeof rec_step);
   EEPROM.begin(512);
   EEPROM.get(0, S);
 
@@ -2528,17 +2737,26 @@ void app_init() {
   bool any_file = false;
   for (int i = 0; i < NUM_PATTERNS; i++) {
     Pattern &pt = pats[i];
-    bool ok = storage_load(i, &pt, sizeof pt) && pt.magic == PATTERN_MAGIC && pt.version == 1 &&
+    bool ok = storage_load(i, &pt, sizeof pt) && pt.magic == PATTERN_MAGIC && pt.version == 2 &&
               pt.length >= 1 && pt.length <= MAX_STEPS;
-    any_file |= ok;
     if (!ok) {
       memset(&pt, 0, sizeof pt);
+      static PatternV1 v1;  // a pattern saved before note lengths: same steps, default lengths
+      if (storage_load(i, &v1, sizeof v1) && v1.magic == PATTERN_MAGIC && v1.version == 1 &&
+          v1.length >= 1 && v1.length <= MAX_STEPS) {
+        memcpy(pt.vel, v1.vel, sizeof pt.vel);
+        pt.length = v1.length;
+        ok = true;
+      }
       pt.magic = PATTERN_MAGIC;
-      pt.version = 1;
-      pt.length = 16;
+      pt.version = 2;
+      if (!ok) pt.length = 16;
     }
+    any_file |= ok;
     for (auto &row : pt.vel)
       for (auto &v : row) if (v > 127) v = 127;
+    for (auto &row : pt.len)
+      for (auto &l : row) if (l > MAX_NOTE_LEN) l = MAX_NOTE_LEN;
   }
   uint8_t old_track = 0;
   if (!any_file) {  // first start after updating: bring over the old single pattern
@@ -2583,6 +2801,7 @@ void app_init() {
       S.chord_s = DEFAULTS.chord_s;
       S.chord_inv = DEFAULTS.chord_inv;
     }
+    if (S.version < 12) S.rec_quant = DEFAULTS.rec_quant;
     S.version = SETTINGS_VERSION;
   }
   bool fresh = false;
@@ -2654,6 +2873,8 @@ void app_poll() {
     }
     // Swung steps and note repeat hits whose delay is over
     if (pending_step >= 0 && due(now, pending_at_us)) seq_fire_step(pending_step, now);
+    for (int t = 0; seq_pend && t < 16; t++)
+      if ((seq_pend & (1u << t)) && due(now, seq_pend_at[t])) seq_pend_fire(t, now);
     if (rep_pending && due(now, rep_pending_at_us)) {
       rep_pending = false;
       if (repeat_active()) repeat_fire(now);

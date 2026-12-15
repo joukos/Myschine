@@ -187,7 +187,7 @@ root notes light white, and a pad turns bright while held.
 (hold **Shift** for steps of 10), and push the encoder or press **Maschine** to save and
 exit. The menu covers MIDI channel, pad layout, root note, velocity curve
 (Linear/Soft/Hard), fixed velocity on/off and value, aftertouch (Off/Poly/Channel),
-touch strip mode and CC, a "Mikro USB" counter of stalls and resets, note repeat rate, tempo, gate and velocity, clock source, clock out, button CCs on/off, MIDI outputs (DIN+USB / DIN / USB), pad
+touch strip mode and CC, a "Mikro USB" counter of stalls and resets, note repeat rate, tempo, gate and velocity, swing, Rec quantize, clock source, clock out, button CCs on/off, MIDI outputs (DIN+USB / DIN / USB), pad
 colour, Note LED brightness (Display Pack), USB→DIN thru, Pad input and its channels, and factory reset.
 
 Settings from an earlier Myschine version are kept when you update; the new ones
@@ -277,8 +277,8 @@ Works like Maschine's: while it's on, any pad you hold keeps retriggering in tim
 - **Velocity follows how hard you hold the pad**, so you can swell and fade a roll by
   pressing harder or lighter. In settings, **Repeat velocity: First hit** keeps the
   velocity of the first hit instead, and Fixed Vel overrides both.
-- **Note gate** (settings): how long each repeated or sequenced note lasts, from 25 %
-  of a step to legato.
+- **Note gate** (settings): how long each repeated note lasts, from 25 % of a step to
+  legato. Sequencer steps use it too unless they have a length of their own.
 - The first hit plays the moment you press the pad and starts the grid. Pads pressed
   later play at once and then join the same grid.
 - The Tap button blinks on the beat while note repeat is on, and the screens show the
@@ -405,13 +405,15 @@ flash, so they're still there after power-off.
 |---|---|
 | **Step** | Step mode on / off |
 | **Pads in step mode** | 16 steps of the shown page (top-left is the page's first step, reading like text). Tap to set or clear a step; how hard you tap sets its velocity |
+| **Hold a step + turn encoder** | That step's note length, in whole steps (**Shift**: sixths of a step), up to four bars. Turning below the shortest gives **Gate** (the Note gate setting) |
 | **Left / Right in step mode** | Previous / next page of 16 steps (turns Follow off). **Shift + Left / Right** still transposes by a semitone |
 | **Follow** | Step mode page follows the playhead (on by default) |
 | **Select + pad** | Choose which sound step mode edits (plays it briefly). Playing a pad in play mode also selects it |
 | **Play** | Start from step 1 / stop |
 | **Stop** | Stop |
 | **Restart** | Back to step 1 while playing (internal tempo only) |
-| **Rec** | Record what you play into the pattern, on the nearest step (starts playback if stopped). Works with note repeat |
+| **Rec** | Record what you play into the pattern, with how long you hold each pad (starts playback if stopped). Works with note repeat |
+| **Shift + Rec** | Rec quantize on / off: hits go onto the nearest step (on, the default), or keep their exact timing (off). Also in the settings menu |
 | **Erase + pad** | Clear that sound's steps |
 | **Shift + Erase** | Clear the whole pattern |
 | **Mute + pad** | Mute / unmute that sound in the sequencer |
@@ -443,7 +445,16 @@ Also in the settings menu. The Swing button lights while swing is on.
   the pages: the shown page bright, the playing one medium. The Display Pack shows a
   row of bars (height = velocity) and "page / pages" in the top bar.
 - **Recording** overdubs: it adds and replaces steps but never removes them. A hit
-  just before a step goes onto that step and isn't played twice.
+  just before a step goes onto that step and isn't played twice. Letting go of the pad
+  sets the note's length; note repeat hits use the Note gate.
+- **Rec quantize off** keeps each hit's exact timing: it goes onto the step just
+  played, with how late it came (to 1/96 of a step). Step mode shows it on that step.
+  Swing changes later move such notes along with their step.
+- **Note lengths:** a note lasts its own length, or until the same sound's next
+  step, whichever comes first. A step without a length of its own uses Note gate,
+  as do steps set by tapping and patterns from before version 0.4.0. In step mode,
+  steps a long note reaches into light dimly in white, with a line on the Mikro's
+  screen and a band on the Display Pack.
 - **A pad held with note repeat on** plays live instead of its pattern.
 - **Notes follow the layout:** a track is a pad, so it plays whatever note that pad
   plays now. Transposing or changing layout changes what the pattern plays.

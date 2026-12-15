@@ -50,7 +50,7 @@ int main() {
   assert(count(a, 0xF8) == 0);
 
   // Settings: Clock out is item 16 (after Clock source); turn it on
-  tap(BTN_MASCHINE); turn(15); tap(BTN_RIGHT); tap(BTN_MASCHINE); run(10);
+  tap(BTN_MASCHINE); turn(16); tap(BTN_RIGHT); tap(BTN_MASCHINE); run(10);
 
   // Stopped: steady clock at 120 BPM = 48 ticks a second, about 20.8 ms apart
   a = midi_out.size();
@@ -122,7 +122,7 @@ int main() {
   run(5000);
   uint8_t back[58]; EEPROM.get(0, back);
   printf("saved: version %d, clock out %d\n", back[1], back[57]);
-  assert(back[1] == 11 && back[57] == 1);
+  assert(back[1] == 12 && back[57] == 1);
 
   // Off again: silence
   tap(BTN_MASCHINE); tap(BTN_RIGHT); tap(BTN_MASCHINE); run(10);

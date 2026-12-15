@@ -113,12 +113,12 @@ s.append(Spacer(1, 8))
 
 s.append(section("Playing", [
     ("Pads", "Play notes. Bottom-left is the lowest. Root notes light white."),
-    ("Left / Right", "Octave down / up. <b>Shift</b>: semitone. (Not in drum layouts; in step mode they flip pages.)"),
+    ("Left / Right", "Octave down / up. <b>Shift</b>: semitone. (Not in drum layouts.)"),
     ("Keyboard", "Melodic layouts: Chromatic → Major → Minor"),
     ("Chords (tap)", "Chords on / off: pads play chords (not in drum layouts)"),
-    ("Chords + turn", "Major / Minor: triads, sevenths, power (in key). Chromatic / Custom: chord shape. <b>Shift</b>: inversion"),
+    ("Chords + turn", "Chord type: in key in Major / Minor, a shape in others. <b>Shift</b>: inversion"),
     ("Pad Mode (tap)", "Drum layouts: Drums (GM) → HPD-15 → Custom (the last one used)"),
-    ("Hold Pad Mode + pad", "Pick Custom layout 1–16 (as printed). Empty: starts as a copy of what's playing. <b>Shift</b> + pad: copy current there."),
+    ("Hold Pad Mode + pad", "Pick Custom layout 1–16. Empty: copies what's playing. <b>Shift</b>: copy current there."),
     ("Fixed Vel", "Fixed velocity on / off (value in settings)"),
     ("Pitch", "Touch strip = pitch bend, springs back to centre"),
     ("Mod", "Touch strip = CC (default CC 1, mod wheel)"),
@@ -141,7 +141,7 @@ s.append(section("Sequencer: transport", [
     ("Play", "Start from step 1 / stop. Pulses on the beat."),
     ("Stop", "Stop"),
     ("Restart", "Back to step 1 (internal tempo only)"),
-    ("Rec", "Record live playing onto the nearest step; starts playback. Works with note repeat."),
+    ("Rec", "Record live playing, held lengths too; starts playback. <b>Shift</b> + Rec: quantize on / off (exact timing)."),
     ("Erase + pad", "Clear that sound's steps"),
     ("Shift + Erase", "Clear the whole pattern"),
     ("Mute / Solo + pad", "Mute / solo that sound. <b>Shift</b> + Mute / Solo: clear all."),
@@ -151,6 +151,7 @@ s.append(section("Sequencer: transport", [
 s.append(section("Step mode", [
     ("Step", "Step mode on / off"),
     ("Pads", "16 steps of the shown page, top-left first. Tap to set / clear; tap strength = velocity."),
+    ("Hold step + turn", "Note length in steps (<b>Shift</b>: sixths). Below the shortest: Note gate."),
     ("Left / Right", "Previous / next page of 16 steps (Follow turns off)"),
     ("Shift + Left / Right", "Transpose a semitone"),
     ("Follow", "Page follows the playhead (on by default)"),
@@ -172,7 +173,7 @@ s.append(section("Settings & system", [
     ("Pad input (setting)", "USB notes 36–51 play pads 1–16 through the current layout. Channels: L/R last, <b>Shift</b> + L/R first."),
 ], footnote="Items: MIDI channel · Pad layout · Root note · Velocity curve · Fixed velocity · "
             "Fixed vel value · Aftertouch · Touch strip · Strip CC · Repeat rate · Tempo · Note gate · "
-            "Repeat velocity · Swing · Clock source · Clock out · Button CCs · MIDI outputs · Pad colour · Note LED (Off, 1–7) · "
+            "Repeat velocity · Swing · Rec quantize · Clock source · Clock out · Button CCs · MIDI outputs · Pad colour · Note LED (Off, 1–7) · "
             "USB → DIN thru · Pad input · Pad input channels · Mikro USB (stall counter) · Factory reset"))
 
 s.append(section("Pico Display Pack buttons", [
@@ -188,9 +189,8 @@ s.append(section("Learn mode (current Custom layout)", [
     ("Left / Right", "Its note an octave down / up"),
     ("Shift + turn", "Its own MIDI channel 1–16, or all the way down: the MIDI channel setting"),
     ("Play a note over USB", "Assign the note (not the channel), e.g. hit an HPD-15 pad via the mioXL"),
-], footnote="Pads with their own channel light in a colour per channel; repeat, sequencer and "
-            "aftertouch follow it. For a new layout, pick an empty slot first (hold Pad Mode + pad). "
-            "Pads are numbered as printed (1 = bottom-left)."))
+], footnote="Pads with their own channel light in its colour; repeat, sequencer and aftertouch "
+            "follow it. New layout: pick an empty slot first. Pads numbered as printed."))
 
 hpd_rows = [["B4<br/>65", "B5<br/>66", "C1<br/>68", "C2<br/>69"],
             ["B2<br/>62", "B3<br/>63", "C3<br/>70", "C4<br/>72"],
@@ -202,9 +202,8 @@ for r, row in enumerate(hpd_rows):
     for c, txt in enumerate(row):
         cols[(r, c)] = red if txt.startswith("Kick") else orange if txt[0] == "B" else green if txt[0] == "C" else blue
 s.append(pad_grid("HPD-15 layout (Pad Mode)", hpd_rows, cols,
-                  footnote="Pad set and note, factory settings. MIDI channel 10. Kick = Trigger 1, "
-                           "sounds only if the patch has a sound there. Colours match the pad LEDs "
-                           "(A in the pad colour, B orange, C green, kick red)."))
+                  footnote="Factory notes, MIDI channel 10. Kick = Trigger 1 (needs a sound there). "
+                           "LEDs: A pad colour, B orange, C green, kick red."))
 
 gm = [["48<br/>Hi-mid tom", "50<br/>High tom", "49<br/>Crash", "57<br/>Crash 2"],
       ["41<br/>Low floor", "43<br/>High floor", "45<br/>Low tom", "47<br/>Low-mid tom"],
