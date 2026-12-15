@@ -178,12 +178,12 @@ const int8_t BUTTON_CC[NUM_LIT_BUTTONS] = {
   /*Swing*/ -1, /*Tempo*/ -1, /*Plugin*/ 25, /*Sampling*/ 26,
   /*Left*/ -1, /*Right*/ -1, /*Pitch*/ -1, /*Mod*/ -1,
   /*Perform*/ 27, /*Notes*/ 28, /*Group*/ 29, /*Auto*/ 30,
-  /*Lock*/ 31, /*NoteRepeat*/ -1, /*Restart*/ -1, /*Erase*/ -1,
+  /*Lock*/ -1, /*NoteRepeat*/ -1, /*Restart*/ -1, /*Erase*/ -1,
   /*Tap*/ -1, /*Follow*/ -1, /*Play*/ -1, /*Rec*/ -1,
   /*Stop*/ -1, /*Shift*/ -1, /*FixedVel*/ -1, /*PadMode*/ -1,
   /*Keyboard*/ -1, /*Chords*/ -1, /*Step*/ -1, /*Scene*/ 106,
   /*Pattern*/ -1, /*Events*/ 108, /*Variation*/ 109, /*Duplicate*/ -1,
-  /*Select*/ -1, /*Solo*/ -1, /*Mute*/ -1,  // Solo / Mute: sequencer mute and solo
+  /*Select*/ -1, /*Solo*/ -1, /*Mute*/ -1,  // Solo / Mute: sequencer mute and solo; Lock: hold notes
 };
 
 const char *const BUTTON_NAMES[NUM_LIT_BUTTONS] = {
@@ -214,6 +214,7 @@ struct Pad {
   bool consumed;        // press was used by step mode / Select / Erase: no note
   uint8_t chan;         // MIDI channel the note went out on (0..15)
   bool midi;            // played by a note from USB (Pad input), not a finger
+  bool latched;         // Lock + pad: keeps sounding until Lock + pad again
 };
 Pad pads[16];
 
@@ -1218,7 +1219,7 @@ void pattern_pad(int idx) {
   (void)m; (void)b;
 }
 
-void release_all();
+void release_all(bool latched_too = false);
 
 // Pad pressed while holding Pad Mode: pick Custom layout 1..16 (as printed on the
 // pads). An empty one starts as a copy of what was playing. With Shift: copy the
@@ -1413,6 +1414,65 @@ uint64_t tail_mask() {
 }
 
 // midi_vel >= 0: a note from USB (Pad input) playing the pad, with that velocity
+// Lock + pad: start a note that keeps sounding after the pad is let go, or end it.
+// No note repeat or aftertouch; recording takes it from start to end.
+void latch_toggle(int idx, uint16_t val) {
+  Pad &p = pads[idx];
+  char m[32], nn[12];
+  if (p.latched) {
+    p.latched = false;
+    pad_note_off(p);
+    record_release(pad_pos(idx), micros());
+    note_name(p.note, nn, sizeof nn);
+    snprintf(m, sizeof m, "%s released", nn);
+    ev(m, "Lock + pad: note released", nn, -1);
+    ui_dirty = true;
+    return;
+  }
+  uint8_t notes[4];
+  int k = chord_for(idx, notes, nn, sizeof nn);
+  if (k == 0) return;
+  uint8_t v = velocity_from(val);
+  if (p.sounding) pad_note_off(p);
+  p.midi = false;
+  p.on = false;
+  p.latched = true;
+  p.note = (uint8_t)pad_note(idx);
+  memcpy(p.chord, notes, 4);
+  p.nchord = (uint8_t)k;
+  p.chan = pad_ch(pad_pos(idx));
+  p.at = 0;
+  p.at_pending = -1;
+  p.off_due_us = 0;
+  p.hold_us = 0;
+  pad_note_on(p, v);
+  S.sel_track = (uint8_t)pad_pos(idx);
+  record_hit(S.sel_track, v, micros(), true);
+  snprintf(m, sizeof m, "%s locked", nn);
+  ev(m, "Lock + pad: held until Lock + pad again", nn, v);
+  ui_dirty = true;
+}
+
+// Shift + Lock: end every Lock-held note
+void latch_release_all() {
+  int n = 0;
+  for (int i = 0; i < 16; i++) {
+    Pad &p = pads[i];
+    if (!p.latched) continue;
+    p.latched = false;
+    pad_note_off(p);
+    record_release(pad_pos(i), micros());
+    n++;
+  }
+  ev(n ? "Held notes released" : "No held notes", "Shift + Lock", n ? "Released" : "None", -1);
+  ui_dirty = true;
+}
+
+bool any_latched() {
+  for (auto &p : pads) if (p.latched) return true;
+  return false;
+}
+
 void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
 #if PAD_DEBUG
   dbg_printf("pad %2u evt 0x%02x val %4u", idx, evt, val);
@@ -1443,6 +1503,11 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
     seq_pad(idx, val);
     return;
   }
+  if (down && !p.on && !from_midi && btn_down[BTN_LOCK]) {
+    p.consumed = true;  // the finger's release doesn't end it
+    latch_toggle(idx, val);
+    return;
+  }
 
   if (down && !p.on) {
     uint8_t notes[4];
@@ -1452,7 +1517,8 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
     int n = pad_note(idx);
     uint8_t v = !from_midi ? velocity_from(val) : S.fixed_vel_on ? S.fixed_vel : (uint8_t)clampv(midi_vel, 1, 127);
     p.midi = from_midi;
-    if (p.sounding) pad_note_off(p);  // gate tail of a previous repeat
+    if (p.sounding) pad_note_off(p);  // gate tail of a previous repeat, or a Lock-held note
+    p.latched = false;
     p.on = true;
     p.note = (uint8_t)n;
     memcpy(p.chord, notes, 4);
@@ -1542,10 +1608,14 @@ void flush_aftertouch() {
   if (channel_at_pending && now - channel_at_ms >= AT_INTERVAL_MS) update_channel_pressure(true);
 }
 
-void release_all() {
+// End every note. Notes held with Lock keep going unless latched_too (they don't
+// depend on a finger, and keep the notes and channel they started with).
+void release_all(bool latched_too) {
   for (auto &p : pads) {
-    pad_note_off(p);
     p.on = false;
+    if (p.latched && !latched_too) continue;
+    pad_note_off(p);
+    p.latched = false;
   }
   rep_running = false;
   seq_all_off();
@@ -1687,7 +1757,7 @@ void menu_value_text(int id, char *b, size_t n) {
 void menu_change(int d) {
   if (menu_sel == M_RESET) {
     if (d > 0) {
-      release_all();
+      release_all(true);
       sync_layout();  // Custom layouts are kept, like patterns
       S = DEFAULTS;
       if (layout_used(0)) load_layout(0);
@@ -1878,6 +1948,10 @@ void on_button(uint8_t b, bool down) {
       return;
     case BTN_TAP:
       if (down) tap_tempo();
+      return;
+    case BTN_LOCK:  // hold + pad: lock a note on / off. Shift + Lock: release them all
+      if (down && shift) latch_release_all();
+      lights_dirty = true;
       return;
     case BTN_STEP:
       if (down) {
@@ -2165,6 +2239,7 @@ void render_lights() {
     uint8_t br = (BUTTON_CC[b] >= 0 && S.button_ccs) ? B_DIM : B_OFF;
     switch (b) {
       case BTN_SHIFT: br = B_DIM; break;
+      case BTN_LOCK: br = any_latched() ? B_NORMAL : B_DIM; break;
       case BTN_MASCHINE: br = menu_open ? B_NORMAL : B_DIM; break;
       case BTN_LEFT:
       case BTN_RIGHT: br = (menu_open || !is_drum_layout(S.layout)) ? B_NORMAL : B_DIM; break;
@@ -2706,7 +2781,7 @@ void on_disconnect() {
   bool quick = mikro_reconnecting();  // our own USB reset: back in a moment
   dbg_printf(quick ? "Mikro reconnecting" : "Mikro disconnected");
   if (seq_running && !quick) seq_stop();
-  release_all();
+  release_all(!quick);  // unplugged: Lock-held notes too, or nothing could end them
   menu_open = false;
   screen_stage = 0;
   ui_dirty = true;

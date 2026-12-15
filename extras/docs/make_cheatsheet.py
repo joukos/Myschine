@@ -116,6 +116,7 @@ s.append(section("Playing", [
     ("Pad Mode (tap)", "Drum layouts: Drums (GM) → HPD-15 → Custom (the last one used)"),
     ("Hold Pad Mode + pad", "Pick Custom layout 1–16 (as printed). Empty: starts as a copy of what's playing. <b>Shift</b> + pad: copy current there."),
     ("Fixed Vel", "Fixed velocity on / off (value in settings)"),
+    ("Lock + pad", "Hold the note after letting go; again to end. <b>Shift</b> + Lock: end all."),
     ("Pitch", "Touch strip = pitch bend, springs back to centre"),
     ("Mod", "Touch strip = CC (default CC 1, mod wheel)"),
     ("Shift + turn", "MIDI channel (HPD-15 listens on 10)"),
@@ -214,7 +215,7 @@ s.append(pad_grid("Drums (GM) layout", gm, footnote="General MIDI drum notes. Ch
 s.append(FrameBreak())
 s.append(section("Button CCs (127 pressed, 0 released)", [
     ("Navigation", "Star <b>20</b> · Browse <b>21</b> · Volume <b>22</b> · Plugin <b>25</b> · Sampling <b>26</b>"),
-    ("Modes", "Perform <b>27</b> · Notes <b>28</b> · Group <b>29</b> · Auto <b>30</b> · Lock <b>31</b>"),
+    ("Modes", "Perform <b>27</b> · Notes <b>28</b> · Group <b>29</b> · Auto <b>30</b>"),
     ("Edit / mix", "Scene <b>106</b> · Events <b>108</b> · Variation <b>109</b>"),
 ], footnote="On/off in settings (Button CCs). Name them in cc_names.h to see names on the screens."))
 

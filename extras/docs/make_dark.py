@@ -120,15 +120,15 @@ s.append(section("Playing", [
     ("Pad Mode (tap)", "Drum layouts: Drums (GM) → HPD-15 → Custom (the last one used)"),
     ("Hold Pad Mode + pad", "Pick Custom layout 1–16. Empty: copies what's playing. <b>Shift</b>: copy current there."),
     ("Fixed Vel", "Fixed velocity on / off (value in settings)"),
-    ("Pitch", "Touch strip = pitch bend, springs back to centre"),
-    ("Mod", "Touch strip = CC (default CC 1, mod wheel)"),
+    ("Lock + pad", "Note stays on; again: off. <b>Shift</b> + Lock: all off."),
+    ("Pitch / Mod", "Touch strip = pitch bend (springs back) / CC (default 1, mod wheel)"),
     ("Shift + turn", "MIDI channel (HPD-15 listens on 10)"),
-    ("Turn / push encoder", "Choose a program number / send Program Change"),
+    ("Encoder", "Turn: program number. Push: send Program Change"),
 ]))
 
 s.append(section("Note repeat & tempo", [
     ("Hold Note Repeat", "Held pads retrigger in time"),
-    ("Tap Note Repeat", "Lock repeat on / off (quick tap, nothing played). Lit while locked."),
+    ("Tap Note Repeat", "Lock repeat on / off (quick tap). Lit while locked."),
     ("Note Repeat + strip", "Rate, 8 zones: 1/4 · 1/4T · 1/8 · 1/8T · 1/16 · 1/16T · 1/32 · 1/32T"),
     ("Note Repeat + turn", "Rate, one step at a time"),
     ("Tempo + turn", "Tempo 40–240 BPM. <b>Shift</b>: steps of 5"),
@@ -213,7 +213,7 @@ s.append(pad_grid("Drums (GM) layout", gm, footnote="General MIDI drum notes. Ch
 
 s.append(section("Button CCs (127 pressed, 0 released)", [
     ("Top / left", "Star <b>20</b> · Browse <b>21</b> · Volume <b>22</b> · Plugin <b>25</b> · Sampling <b>26</b> · Perform <b>27</b> · Notes <b>28</b> · Group <b>29</b>"),
-    ("Others", "Auto <b>30</b> · Lock <b>31</b> · Scene <b>106</b> · Events <b>108</b> · Variation <b>109</b>"),
+    ("Others", "Auto <b>30</b> · Scene <b>106</b> · Events <b>108</b> · Variation <b>109</b>"),
 ], footnote="On / off in settings (Button CCs)."))
 
 doc.build(s)

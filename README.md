@@ -173,6 +173,8 @@ root notes light white, and a pad turns bright while held.
 | **Hold Pad Mode + pad** | Pick one of the 16 Custom layouts (see below) |
 | **Shift + Pad Mode** | Learn mode for the current Custom layout (see below) |
 | **Fixed Vel** | Toggle fixed velocity |
+| **Lock + pad** | Hold the pad's note (or chord) after you let go; **Lock + pad** again ends it. For a drone, a bass note or a synth's own arpeggiator. The Lock button lights while any note is held |
+| **Shift + Lock** | End all held notes |
 | **Note Repeat** | Hold for note repeat, or tap to lock it on / off (see below) |
 | **Tempo + encoder turn** | Tempo, 40–240 BPM (**Shift**: steps of 5) |
 | **Tap** | Tap tempo (taps within 2 s of each other count) |
@@ -182,6 +184,12 @@ root notes light white, and a pad turns bright while held.
 | **Maschine** or **Shift + encoder push** | Open / close settings |
 | **Shift + Maschine** | Reconnect the Mikro (USB reset), if its screen or LEDs stop updating |
 | Every other button | Sends a CC: 127 when pressed, 0 when released (table below) |
+
+**Held notes (Lock + pad)** keep the note, chord and channel they started with, so
+changing octave or layout doesn't cut them. Several can be held at once. Tapping a
+held pad without Lock plays it as an ordinary note, which ends when you let go.
+They don't use note repeat or aftertouch. While recording, a held note goes into the
+pattern with its whole length. Unplugging the Mikro ends them.
 
 **Settings menu:** turn the encoder to pick an item, use **Left / Right** to change it
 (hold **Shift** for steps of 10), and push the encoder or press **Maschine** to save and
@@ -473,9 +481,8 @@ accidentally change synth parameters. Map them on the receiving end, or edit
 | 22 | Volume | 28 | Notes | 109 | Variation |
 | 25 | Plugin | 29 | Group | | |
 | | | 30 | Auto | | |
-| | | 31 | Lock | | |
 
-Tempo, Tap, Swing, Note Repeat, Play, Stop, Rec, Restart, Erase, Step, Select,
+Tempo, Tap, Swing, Note Repeat, Lock, Play, Stop, Rec, Restart, Erase, Step, Select,
 Pattern, Duplicate, Follow, Mute, Solo and Chords have their own jobs (above) and don't
 send CCs.
 
