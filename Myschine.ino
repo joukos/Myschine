@@ -1,11 +1,12 @@
 // Myschine: a Maschine Mikro MK3 as a standalone MIDI controller, no computer.
 //
 // Board:  Adafruit Feather RP2040 with USB Type A Host, or a Raspberry Pi
-//         Pico / Pico W with a USB-A socket on GP2/GP3 and optionally a
+//         Pico / Pico W / Pico 2 / Pico 2 W with a USB-A socket on GP2/GP3 and optionally a
 //         Pimoroni Pico Display Pack (see README)
 // Arduino settings (Tools menu):
 //   Board:      Adafruit Feather RP2040 USB Host, or Raspberry Pi Pico
-//               (also for a Pico W - see config.h)   (arduino-pico core)
+//               (also for a Pico W), or Raspberry Pi Pico 2 (also for a
+//               Pico 2 W) - see config.h            (arduino-pico core)
 //   CPU Speed:  120 MHz (or 240 MHz)  - PIO USB needs a multiple of 12 MHz
 //   USB Stack:  Adafruit TinyUSB
 //

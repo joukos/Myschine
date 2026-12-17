@@ -1,4 +1,4 @@
-# Builds both firmware files from a tagged commit and attaches them to its release.
+# Builds the firmware files from a tagged commit and attaches them to its release.
 # Two ways to start it:
 #  - Publish a release on GitHub (Releases > Draft a new release, new tag v1.2.3,
 #    notes written there). The files are added to it a few minutes later.
@@ -85,10 +85,13 @@ jobs:
             --fqbn rp2040:rp2040:rpipico:freq=120,usbstack=tinyusb,flash=2097152_262144 Myschine
           arduino-cli compile --warnings all --output-dir out/feather \
             --fqbn rp2040:rp2040:adafruit_feather_usb_host:freq=120,usbstack=tinyusb,flash=8388608_262144 Myschine
+          arduino-cli compile --warnings all --output-dir out/pico2 \
+            --fqbn rp2040:rp2040:rpipico2:freq=120,usbstack=tinyusb,flash=4194304_262144 Myschine
           # Named with the version, e.g. Myschine-0.3.0-pico.uf2
           mkdir -p dist
           cp out/pico/Myschine.ino.uf2 "dist/Myschine-${TAG#v}-pico.uf2"
           cp out/feather/Myschine.ino.uf2 "dist/Myschine-${TAG#v}-feather.uf2"
+          cp out/pico2/Myschine.ino.uf2 "dist/Myschine-${TAG#v}-pico2.uf2"
           ls -l dist
 
       - name: Release notes
@@ -103,7 +106,7 @@ jobs:
           git tag -l --format='%(contents)' "$TAG" > ../notes.md
           cat >> ../notes.md <<'EOF'
 
-          **Flashing:** hold BOOTSEL on the Pico while plugging it in, then copy the `-pico.uf2` file to the RPI-RP2 drive (the `-feather.uf2` file for the Adafruit Feather RP2040 USB Host). Settings, layouts and patterns are kept.
+          **Flashing:** hold BOOTSEL on the Pico while plugging it in, then copy the `-pico.uf2` file to the RPI-RP2 drive (the `-feather.uf2` file for the Adafruit Feather RP2040 USB Host, the `-pico2.uf2` file to the RP2350 drive for a Pico 2 or Pico 2 W). Settings, layouts and patterns are kept.
           EOF
           cat ../notes.md
 

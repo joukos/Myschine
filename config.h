@@ -8,8 +8,12 @@
 //   "Adafruit Feather RP2040 USB Host"  - uses its built-in USB-A port
 //   "Raspberry Pi Pico"                 - for a Pico OR a Pico W, with a USB-A
 //                                         socket wired to GP2/GP3 (see README)
-#if defined(ARDUINO_RASPBERRY_PI_PICO_W) || defined(ARDUINO_RASPBERRY_PI_PICO_2W)
+//   "Raspberry Pi Pico 2"               - for a Pico 2 OR a Pico 2 W, wired the same
+#if defined(ARDUINO_RASPBERRY_PI_PICO_W)
 #error "On a Pico W, select the plain 'Raspberry Pi Pico' board. The Pico W's Wi-Fi chip is started at boot and uses the same PIO blocks as the USB host port."
+#endif
+#if defined(ARDUINO_RASPBERRY_PI_PICO_2W)
+#error "On a Pico 2 W, select the plain 'Raspberry Pi Pico 2' board. The Pico 2 W's Wi-Fi chip is started at boot and uses the same PIO blocks as the USB host port."
 #endif
 
 // ---- Pins -------------------------------------------------------------------
@@ -35,7 +39,7 @@
 #endif
 // On a plain Pico without the Display Pack you can add a status LED by
 // defining STATUS_LED_PIN here (e.g. 25). Leave it off for a Pico W: there,
-// GPIO25 belongs to the Wi-Fi chip.
+// GPIO25 belongs to the Wi-Fi chip (also on a Pico 2 W).
 
 // Serial MIDI out (to the FM-1's 3.5 mm MIDI IN). GPIO0 = "TX" on the Feather,
 // GP0 (physical pin 1) on a Pico.
@@ -46,7 +50,7 @@
 // screen output just goes nowhere. Uses GP6-8 (RGB LED), GP12-15 (buttons),
 // GP16-20 (screen). Set to 0 to free those pins.
 #ifndef DISPLAY_PACK
-#if defined(ARDUINO_RASPBERRY_PI_PICO)
+#if defined(ARDUINO_RASPBERRY_PI_PICO) || defined(ARDUINO_RASPBERRY_PI_PICO_2)
 #define DISPLAY_PACK 1
 #else
 #define DISPLAY_PACK 0

@@ -1,7 +1,7 @@
 # Myschine
 
 Use a Native Instruments **Maschine Mikro MK3** as a standalone MIDI controller with
-no computer and no NI software. A small RP2040 board talks to the Mikro over USB and
+no computer and no NI software. A small RP2040 or RP2350 board talks to the Mikro over USB and
 sends MIDI out of a 3.5 mm TRS jack (for example into an M-VAVE FM-1). It also shows
 up as a USB MIDI device when you plug it into a computer. On a Pico you can add a
 Pimoroni **Pico Display Pack** for a colour screen that shows named controls.
@@ -22,7 +22,7 @@ Either of these:
 
 - **Adafruit Feather RP2040 with USB Type A Host** (product 5723). The Mikro plugs
   straight into its USB-A port.
-- **Raspberry Pi Pico or Pico W**, plus a female USB-A socket (a breakout board, or the
+- **Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W**, plus a female USB-A socket (a breakout board, or the
   socket end of a cut USB extension cable). See the wiring below. Optionally add a
   **Pimoroni Pico Display Pack** (the original 240×135 one).
 
@@ -32,7 +32,7 @@ You also need:
 - A USB power supply or power bank on the board's own USB port. That 5 V also powers
   the Mikro, so allow at least 500 mA for its LEDs and screen.
 
-### USB-A socket wiring (Pico / Pico W only)
+### USB-A socket wiring (Pico boards only)
 
 The board's own micro-USB port stays free for power and an optional computer
 connection. The Mikro gets a second USB port made from two GPIO pins.
@@ -44,7 +44,7 @@ connection. The Mikro gets a second USB port made from two GPIO pins.
 | D− | **GP3** (pin 5) | white |
 | GND | **GND** (pin 3 or 8) | black |
 
-GP2/GP3 keep the USB port clear of the pins the Display Pack uses (GP6–8 and
+The pinout is the same on all four Pico boards. GP2/GP3 keep the USB port clear of the pins the Display Pack uses (GP6–8 and
 GP12–20), so the wiring is the same with or without the pack.
 
 - Cheap cables don't always follow the colour code. Check with a meter if you can.
@@ -61,7 +61,12 @@ GP12–20), so the wiring is the same with or without the pack.
 - **Pico W:** the firmware doesn't use Wi-Fi or Bluetooth. Build for (or flash) the plain
   **Raspberry Pi Pico** target. On a Pico W the Wi-Fi chip would otherwise start at boot
   and take over PIO blocks the USB port needs. The Pico W's on-board LED is wired to the
-  Wi-Fi chip, so it stays off.
+  Wi-Fi chip, so it stays off. The same applies to the Pico 2 W with the plain
+  **Raspberry Pi Pico 2** target.
+- **Pico 2 / Pico 2 W:** early RP2350 chips (stepping A2, marked on the chip) have
+  erratum E9, which weakens the internal pull-downs the USB port relies on. If the
+  Mikro isn't detected, or unplugging it isn't noticed, add a **15 kΩ resistor from
+  D+ to GND and from D− to GND**. Chips from stepping A4 on don't need them.
 
 ### MIDI out wiring (3.3 V MIDI, per the MIDI Association's CA-033 spec)
 
@@ -133,11 +138,12 @@ drawing never holds up MIDI.
 
 **Prebuilt:** download the `.uf2` files from the repository's **Releases** page, put the
 board in bootloader mode and copy the right file to the `RPI-RP2` drive that appears.
-Both files are built for 120 MHz.
+All files are built for 120 MHz.
 
 - Feather: hold BOOT and tap RESET, then copy `Myschine-<version>-feather.uf2`.
 - Pico or Pico W: hold BOOTSEL while plugging in USB, then copy `Myschine-<version>-pico.uf2`.
   It includes Display Pack support and works with or without the pack.
+- Pico 2 or Pico 2 W: the same, with `Myschine-<version>-pico2.uf2` on the `RP2350` drive.
 
 **From source (Arduino IDE 2):**
 
@@ -147,12 +153,12 @@ Both files are built for 120 MHz.
 3. In Library Manager, install **Pico PIO USB**, **Adafruit GFX Library** (it pulls in
    Adafruit BusIO) and **Adafruit ST7735 and ST7789 Library**.
 4. Under Tools, set:
-   - Board: **Adafruit Feather RP2040 USB Host**, or **Raspberry Pi Pico** (also for a
-     Pico W)
+   - Board: **Adafruit Feather RP2040 USB Host**, **Raspberry Pi Pico** (also for a
+     Pico W) or **Raspberry Pi Pico 2** (also for a Pico 2 W)
    - CPU Speed: **120 MHz** (or 240). PIO USB needs a multiple of 12 MHz.
    - USB Stack: **Adafruit TinyUSB**
    - Flash Size: one **with FS: 256KB**, e.g. "2MB (Sketch: 1792KB, FS: 256KB)" on the
-     Pico. The patterns are stored there; without it they're lost at power-off (the
+     Pico, "4MB (Sketch: 3840KB, FS: 256KB)" on the Pico 2. The patterns are stored there; without it they're lost at power-off (the
      console says so). The prebuilt files already use this.
 5. Open `Myschine.ino` and upload.
 
@@ -580,7 +586,7 @@ screens on the PC with the real Adafruit GFX library and saves
 (`/usr/share/fonts/truetype/dejavu/`).
 
 **Releases** are built by GitHub (`.github/workflows/release.yml`): it runs the host
-tests, builds both `.uf2` files from the tagged commit with the pinned board package
+tests, builds the `.uf2` files from the tagged commit with the pinned board package
 and libraries, and attaches them to the release. Either publish a release on GitHub
 (Releases → Draft a new release, a new tag such as `v1.2.3` on `main`, notes written
 there) and the files appear on it a few minutes later, or push an annotated tag and
