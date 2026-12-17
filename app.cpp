@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "cc_names.h"
+#include "help.h"
 #include "config.h"
 #include "link.h"
 #include "mikro_driver.h"
@@ -174,7 +175,7 @@ const char *const NOTE_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "
 // spec leaves undefined (20-31, 85-90, 102-119) so they won't clash with
 // synth parameters. -1 = button has a built-in function (see on_button).
 const int8_t BUTTON_CC[NUM_LIT_BUTTONS] = {
-  /*Maschine*/ -1, /*Star*/ 20, /*Browse*/ 21, /*Volume*/ 22,
+  /*Maschine*/ -1, /*Star*/ -1, /*Browse*/ 21, /*Volume*/ 22,
   /*Swing*/ -1, /*Tempo*/ -1, /*Plugin*/ 25, /*Sampling*/ 26,
   /*Left*/ -1, /*Right*/ -1, /*Pitch*/ -1, /*Mod*/ -1,
   /*Perform*/ 27, /*Notes*/ 28, /*Group*/ 29, /*Auto*/ 30,
@@ -183,7 +184,7 @@ const int8_t BUTTON_CC[NUM_LIT_BUTTONS] = {
   /*Stop*/ -1, /*Shift*/ -1, /*FixedVel*/ -1, /*PadMode*/ -1,
   /*Keyboard*/ -1, /*Chords*/ -1, /*Step*/ -1, /*Scene*/ 106,
   /*Pattern*/ -1, /*Events*/ 108, /*Variation*/ 109, /*Duplicate*/ -1,
-  /*Select*/ -1, /*Solo*/ -1, /*Mute*/ -1,  // Solo / Mute: sequencer mute and solo; Lock: hold notes
+  /*Select*/ -1, /*Solo*/ -1, /*Mute*/ -1,  // Solo / Mute: sequencer mute and solo; Lock: hold notes; Star: help
 };
 
 const char *const BUTTON_NAMES[NUM_LIT_BUTTONS] = {
@@ -1108,6 +1109,112 @@ void set_learn(bool on) {
 }
 
 // ---- Pad input: notes from USB play the pads, through the current layout ----
+// =============================================================================
+// Star: help for the current mode (help.h). Tap: open until Star again or another
+// button. Hold: open while held. Hold + a button, pad or the strip: what that does
+// here (the button itself does nothing). Turning the encoder scrolls.
+// =============================================================================
+
+constexpr int8_t HELP_ALL = -1;
+bool help_open = false;
+bool help_sticky = false;    // opened with a tap
+bool help_was_open = false;  // when Star went down
+bool help_used = false;      // Star held and used: letting go closes
+uint32_t help_down_ms = 0;
+int8_t help_btn = HELP_ALL;  // the control being explained, or the whole list
+const char *help_name = "";
+char help_extra[24];         // the line for a control with nothing in the list
+int help_top = 0;            // first line shown (the screens share it)
+uint64_t help_eaten = 0;     // buttons pressed with Star: their release does nothing too
+
+uint8_t help_ctx() {
+  if (menu_open) return HC_MENU;
+  if (learn_mode) return HC_LEARN;
+  if (step_mode) return HC_STEP;
+  if (S.layout == LAY_CUSTOM) return HC_CUSTOM;
+  return is_drum_layout(S.layout) ? HC_DRUM : HC_PLAY;
+}
+
+const char *help_ctx_name() {
+  switch (help_ctx()) {
+    case HC_MENU: return "Settings";
+    case HC_LEARN: return "Learn";
+    case HC_STEP: return "Step";
+    case HC_CUSTOM: return "Custom";
+    case HC_DRUM: return "Drums";
+    default: return "Play";
+  }
+}
+
+// Buttons that share lines
+int8_t help_key(int b) {
+  switch (b) {
+    case BTN_RIGHT: return BTN_LEFT;
+    case BTN_SOLO: return BTN_MUTE;
+    case BTN_MOD: return BTN_PITCH;
+    default: return (int8_t)b;
+  }
+}
+
+// Lines for the current mode (and control), from line `from`: up to `max` into out.
+// Returns how many there are in all.
+int help_lines(const char **out, int from, int max) {
+  uint8_t ctx = help_ctx();
+  int n = 0;
+  for (const HelpItem &h : HELP) {
+    if (!(h.ctx & ctx)) continue;
+    // Star + pad: the pads' own lines and every "<button>+pad" one
+    if (help_btn == HB_PAD ? h.btn != HB_PAD && !strstr(h.text, "+pad")
+                           : help_btn != HELP_ALL && h.btn != help_btn) continue;
+    if (n >= from && n - from < max) out[n - from] = h.text;
+    n++;
+  }
+  if (n == 0) {
+    if (max > 0 && from == 0) out[0] = help_extra;
+    n = 1;
+  }
+  return n;
+}
+
+void help_close() {
+  if (!help_open) return;
+  help_open = help_sticky = false;
+  ui_dirty = true;
+}
+
+void help_star(bool down) {
+  ui_dirty = true;
+  if (down) {
+    help_was_open = help_open;
+    help_open = true;
+    help_sticky = help_used = false;
+    help_btn = HELP_ALL;
+    help_top = 0;
+    help_down_ms = millis();
+    return;
+  }
+  if (!help_used && millis() - help_down_ms < 400 && !help_was_open) help_sticky = true;  // a tap
+  else help_close();
+}
+
+void help_explain(int b, const char *name) {
+  help_used = true;
+  help_btn = help_key(b);
+  help_name = name;
+  help_top = 0;
+  if (b >= 0 && b < NUM_LIT_BUTTONS && BUTTON_CC[b] >= 0 && S.button_ccs)
+    snprintf(help_extra, sizeof help_extra, "Sends CC %d", BUTTON_CC[b]);
+  else snprintf(help_extra, sizeof help_extra, "Nothing in this mode");
+  ui_dirty = true;
+}
+
+void help_scroll(int d) {
+  help_used = true;
+  int n = help_lines(nullptr, 0, 0);
+  help_top = clampv(help_top + d, 0, n > 3 ? n - 3 : 0);
+  ui_dirty = true;
+}
+
 void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel = -1);
 
 void pad_input(const ClockEvt &e, bool on) {
@@ -1543,6 +1650,11 @@ void pad_event(uint8_t idx, uint8_t evt, uint16_t val, int midi_vel) {
     }
     return;
   }
+  if (down && !p.on && !from_midi && btn_down[BTN_STAR]) {  // Star + pad: help for the pads
+    p.consumed = true;
+    help_explain(HB_PAD, "Pads");
+    return;
+  }
   if (down && !p.on && !from_midi && (step_mode || btn_down[BTN_SELECT] || btn_down[BTN_ERASE] || btn_down[BTN_PATTERN] ||
                          btn_down[BTN_MUTE] || btn_down[BTN_SOLO] ||
                          (btn_down[BTN_PAD_MODE] && !padmode_learn))) {
@@ -1686,6 +1798,10 @@ void strip_event(uint8_t raw) {
     return;
   }
   raw = clampv<uint8_t>(raw, 1, 200);
+  if (btn_down[BTN_STAR]) {
+    help_explain(HB_STRIP, "Touch strip");
+    return;
+  }
   if (nr_held) {  // Note Repeat held: the strip picks the rate
     nr_used = true;
     int r = (raw - 1) * NUM_RATES / 200;
@@ -1880,6 +1996,18 @@ void on_button(uint8_t b, bool down) {
   ui_dirty = true;
   if (b == BTN_SHIFT) { shift = down; return; }
   if (b == BTN_ENC_TOUCH) return;
+
+  if (b == BTN_STAR) { help_star(down); return; }
+  if (!down && (help_eaten & (1ULL << b))) {  // pressed with Star: nothing on release either
+    help_eaten &= ~(1ULL << b);
+    return;
+  }
+  if (down && btn_down[BTN_STAR]) {  // Star + button: show what it does here
+    help_eaten |= 1ULL << b;
+    help_explain(b, b == BTN_ENC_PRESS ? "Encoder" : BUTTON_NAMES[b]);
+    return;
+  }
+  if (down && help_sticky) help_close();  // any other button closes help and works as usual
 
   // Note Repeat: hold for momentary repeat, short press to latch on/off.
   if (b == BTN_NOTE_REPEAT) {
@@ -2167,6 +2295,10 @@ void buttons_event(const uint8_t *r) {
 void on_encoder(int d) {
   if (ENCODER_REVERSE) d = -d;
   ui_dirty = true;
+  if (help_open) {
+    help_scroll(d);
+    return;
+  }
   if (menu_open) {
     menu_sel = ((menu_sel + d) % M_COUNT + M_COUNT) % M_COUNT;
     return;
@@ -2291,6 +2423,7 @@ void render_lights() {
     switch (b) {
       case BTN_SHIFT: br = B_DIM; break;
       case BTN_LOCK: br = any_latched() ? B_NORMAL : B_DIM; break;
+      case BTN_STAR: br = help_open ? B_NORMAL : B_DIM; break;
       case BTN_MASCHINE: br = menu_open ? B_NORMAL : B_DIM; break;
       case BTN_LEFT:
       case BTN_RIGHT: br = (menu_open || !is_drum_layout(S.layout) || S.layout == LAY_CUSTOM) ? B_NORMAL : B_DIM; break;
@@ -2427,6 +2560,25 @@ void draw_screen() {
   scr.setTextSize(1);
   scr.setTextWrap(false);
   char buf[32], val[24];
+
+  if (help_open) {  // title, then three lines; the encoder scrolls
+    const char *ln[3] = {};
+    int n = help_lines(ln, help_top, 3);
+    scr.fillRect(0, 0, SCREEN_W, 8, 1);
+    scr.setTextColor(0);
+    scr.setCursor(1, 0);
+    const char *what = help_btn == HELP_ALL ? help_ctx_name() : help_name;
+    if (n > 3) snprintf(buf, sizeof buf, "HELP %.12s %u/%u", what, (uint8_t)(help_top + 1), (uint8_t)n);
+    else snprintf(buf, sizeof buf, "HELP %.12s", what);
+    scr.print(buf);
+    scr.setTextColor(1);
+    for (int i = 0; i < 3; i++) {
+      if (!ln[i]) break;
+      scr.setCursor(0, 9 + i * 8);
+      scr.print(ln[i]);
+    }
+    return;
+  }
 
   if (menu_open) {
     scr.fillRect(0, 0, SCREEN_W, 9, 1);
@@ -2622,6 +2774,24 @@ void build_model(UiModel &m, bool connected) {
     m.bar = -1;
     snprintf(m.status, sizeof m.status, "MIDI channel %d", S.channel + 1);
     snprintf(m.footer, sizeof m.footer, "USB-A socket: GP%d / GP%d", (int)PIN_USB_HOST_DP, (int)PIN_USB_HOST_DP + 1);
+    return;
+  }
+
+  if (help_open) {  // up to six lines, from the Mikro's first line (or the last six)
+    int n = help_lines(nullptr, 0, 0);
+    int top = help_top + HELP_PACK_LINES > n ? n - HELP_PACK_LINES : help_top;
+    if (top < 0) top = 0;
+    const char *ln[HELP_PACK_LINES] = {};
+    help_lines(ln, top, HELP_PACK_LINES);
+    m.help = true;
+    m.menu = false;
+    for (int i = 0; i < HELP_PACK_LINES; i++)
+      if (ln[i]) snprintf(m.help_lines[i], sizeof m.help_lines[i], "%s", ln[i]);
+    const char *what = help_btn == HELP_ALL ? help_ctx_name() : help_name;
+    if (n > HELP_PACK_LINES)
+      snprintf(m.header, sizeof m.header, "HELP   %.12s   %u-%u / %u", what, (uint8_t)(top + 1),
+               (uint8_t)(top + HELP_PACK_LINES), (uint8_t)n);
+    else snprintf(m.header, sizeof m.header, "HELP   %.12s", what);
     return;
   }
 
@@ -2834,6 +3004,8 @@ void on_disconnect() {
   if (seq_running && !quick) seq_stop();
   release_all(!quick);  // unplugged: Lock-held notes too, or nothing could end them
   menu_open = false;
+  help_open = help_sticky = false;
+  help_eaten = 0;
   screen_stage = 0;
   ui_dirty = true;
 }
@@ -3073,3 +3245,8 @@ void app_poll() {
     save_settings();
   }
 }
+
+#ifdef HOST_PREVIEW
+// Used by the PC-side preview build only: the Mikro's screen, as last drawn
+const uint8_t *app_mikro_screen() { return scr.half(0); }
+#endif

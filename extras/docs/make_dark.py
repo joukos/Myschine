@@ -170,6 +170,7 @@ s.append(section("Settings & system", [
     ("Maschine", "Open / close settings. Also <b>Shift + push encoder</b>."),
     ("In settings", "Turn: choose item. Left / Right: change (<b>Shift</b>: ×10). Push or Maschine: save and close."),
     ("Shift + Maschine", "Reconnect the Mikro (USB reset) if its screen / LEDs freeze"),
+    ("Star", "Help for this mode: tap to open / close, or hold. <b>Star + button / pad</b>: what it does here. Turn to scroll."),
     ("Pad input (setting)", "USB notes 36–51 play pads 1–16 through the current layout. Channels: L/R last, <b>Shift</b> + L/R first."),
 ], footnote="Items: MIDI channel · Pad layout · Root note · Velocity curve · Fixed velocity · "
             "Fixed vel value · Aftertouch · Touch strip · Strip CC · Repeat rate · Tempo · Note gate · "
@@ -212,7 +213,7 @@ gm = [["48<br/>Hi-mid tom", "50<br/>High tom", "49<br/>Crash", "57<br/>Crash 2"]
 s.append(pad_grid("Drums (GM) layout", gm, footnote="General MIDI drum notes. Change in config.h (DRUM_MAP)."))
 
 s.append(section("Button CCs (127 pressed, 0 released)", [
-    ("Top / left", "Star <b>20</b> · Browse <b>21</b> · Volume <b>22</b> · Plugin <b>25</b> · Sampling <b>26</b> · Perform <b>27</b> · Notes <b>28</b> · Group <b>29</b>"),
+    ("Top / left", "Browse <b>21</b> · Volume <b>22</b> · Plugin <b>25</b> · Sampling <b>26</b> · Perform <b>27</b> · Notes <b>28</b> · Group <b>29</b>"),
     ("Others", "Auto <b>30</b> · Scene <b>106</b> · Events <b>108</b> · Variation <b>109</b>"),
 ], footnote="On / off in settings (Button CCs)."))
 

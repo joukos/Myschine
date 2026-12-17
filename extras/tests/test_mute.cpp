@@ -107,13 +107,13 @@ int main() {
 
   // Mute and Solo send no CCs, even with Button CCs on (the default)
   a = midi_out.size();
-  tap(BTN_MUTE); tap(BTN_SOLO); tap(BTN_STAR);
+  tap(BTN_MUTE); tap(BTN_SOLO); tap(BTN_BROWSE);
   int cc_mute = 0, cc_star = 0;
   for (size_t i = a; i < midi_out.size(); i++) {
     if ((midi_out[i][0] & 0xF0) == 0xB0 && (midi_out[i][1] == 112 || midi_out[i][1] == 113)) cc_mute++;
-    if ((midi_out[i][0] & 0xF0) == 0xB0 && midi_out[i][1] == 20) cc_star++;
+    if ((midi_out[i][0] & 0xF0) == 0xB0 && midi_out[i][1] == 21) cc_star++;
   }
-  printf("CCs: mute/solo %d, star %d\n", cc_mute, cc_star);
+  printf("CCs: mute/solo %d, browse %d\n", cc_mute, cc_star);
   assert(cc_mute == 0 && cc_star == 2);
   printf("ALL MUTE CHECKS PASSED\n");
 }

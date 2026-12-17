@@ -34,8 +34,8 @@ int main() {
   // octave up via RIGHT
   midi_out.clear(); press(BTN_RIGHT, true); step(); press(BTN_RIGHT, false); step(); pad(12, PAD_NOTE_ON, 4095); step(); pad(12, PAD_NOTE_OFF, 0); step();
   dump("after RIGHT (expect note 60)"); assert(midi_out[0][1] == 60);
-  // CC button: STAR -> CC20
-  midi_out.clear(); press(BTN_STAR, true); step(); press(BTN_STAR, false); step(); dump("STAR (expect B0 14 7F, B0 14 00)"); assert(midi_out.size() == 2 && midi_out[0][1] == 20);
+  // CC button: BROWSE -> CC21 (Star is help and sends nothing)
+  midi_out.clear(); press(BTN_BROWSE, true); step(); press(BTN_BROWSE, false); step(); dump("BROWSE (expect B0 15 7F, B0 15 00)"); assert(midi_out.size() == 2 && midi_out[0][1] == 21);
   // Encoder: wrap 15 -> 1 is +2; then push sends program change
   midi_out.clear(); for (int v : {6,7,8,9,10,11,12,13,14,15,0,1}) { enc = v; send_buttons(); step(5); }
   press(BTN_ENC_PRESS, true); step(); press(BTN_ENC_PRESS, false); step(); dump("encoder +10 then +2, push (expect C0 0C)"); assert(midi_out.back()[0] == 0xC0 && midi_out.back()[1] == 12);

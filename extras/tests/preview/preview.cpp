@@ -7,6 +7,7 @@
 #include "../../../display_pack.h"
 #include "../../../link.h"
 const uint16_t *dp_framebuffer();
+const uint8_t *app_mikro_screen();
 extern std::deque<std::vector<uint8_t>> in_reports;
 extern bool connected;
 extern int g_dma_pushes, g_dma_rows;
@@ -20,6 +21,8 @@ void dump(const char *name) {
   run(100);
   char fn[64]; snprintf(fn, 64, "out/%s.raw", name);
   FILE *f = fopen(fn, "wb"); fwrite(dp_framebuffer(), 2, 240 * 135, f); fclose(f);
+  snprintf(fn, 64, "out/%s.mikro", name);  // the Mikro's screen too
+  f = fopen(fn, "wb"); fwrite(app_mikro_screen(), 1, 512, f); fclose(f);
   printf("%-10s dma pushes so far %d, rows %d\n", name, g_dma_pushes, g_dma_rows);
 }
 void turn(int d) { for (int i = 0; i < (d > 0 ? d : -d); i++) { enc = (uint8_t)((enc + (d > 0 ? 1 : 15)) % 16); send_buttons(); run(3); } }
@@ -53,5 +56,12 @@ int main() {
   press(BTN_MASCHINE); run(5); release(BTN_MASCHINE); run(5);
   turn(22);
   dump("8_menu");
+  press(BTN_MASCHINE); run(5); release(BTN_MASCHINE); run(5);
+  press(BTN_STAR); run(5); release(BTN_STAR); run(5);   // tap Star: this mode's help
+  dump("9_help");
+  press(BTN_STAR); run(5); release(BTN_STAR); run(5);
+  press(BTN_STAR); run(5); press(BTN_REC); run(5);        // hold Star + Rec
+  dump("10_star_rec");
+  release(BTN_REC); release(BTN_STAR); run(5);
   return 0;
 }

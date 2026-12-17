@@ -89,10 +89,37 @@ void draw_text(const GFXfont *f, const char *s, int x, int baseline, uint16_t c,
   fb->print(buf);
 }
 
+// Star help: one line each, the part up to ':' in the accent colour
+void render_help() {
+  const Col &acc = col(model.accent);
+  const int x = 6, y0 = BOX[R_LABEL].y, line_h = 18, max_w = W - 2 * x;
+  fb->fillRect(0, y0, W, H - y0, BLACK);
+  for (int i = 0; i < HELP_PACK_LINES; i++) {
+    const char *t = model.help_lines[i];
+    if (!t[0]) break;
+    int base = y0 + 15 + i * line_h;
+    const char *c = strchr(t, ':');
+    if (!c) {
+      draw_text(&FreeSans9pt7b, t, x, base, GREY, max_w);
+      continue;
+    }
+    char key[24];
+    snprintf(key, sizeof key, "%.*s", (int)(c - t + 1), t);
+    draw_text(&FreeSansBold9pt7b, key, x, base, acc.dark ? LIGHT : acc.rgb565, max_w);
+    int kw = text_width(&FreeSansBold9pt7b, key) + 6;
+    draw_text(&FreeSans9pt7b, c[1] == ' ' ? c + 2 : c + 1, x + kw, base, WHITE, max_w - kw);
+  }
+  mark_rows(y0, H - y0);
+}
+
 void render(Region r) {
   const Box &b = BOX[r];
   const Col &acc = col(model.accent);
   const int x = 6, max_w = W - 2 * x;
+  if (model.help && r != R_HEADER) {  // the help list covers everything under the header
+    if (r == R_LABEL) render_help();
+    return;
+  }
 
   switch (r) {
     case R_HEADER:
@@ -168,9 +195,9 @@ void render(Region r) {
 }
 
 void on_new_model(const UiModel &old, const UiModel &m) {
-  bool all = old.accent != m.accent || old.menu != m.menu;
+  bool all = old.accent != m.accent || old.menu != m.menu || old.help != m.help;
   region_dirty[R_HEADER] |= all || strcmp(old.header, m.header);
-  region_dirty[R_LABEL] |= all || strcmp(old.label, m.label);
+  region_dirty[R_LABEL] |= all || strcmp(old.label, m.label) || memcmp(old.help_lines, m.help_lines, sizeof m.help_lines);
   region_dirty[R_BIG] |= all || strcmp(old.big, m.big) || old.grid != m.grid ||
                          old.playhead != m.playhead || old.grid_len != m.grid_len ||
                          memcmp(old.vel, m.vel, sizeof m.vel) || old.tail != m.tail;

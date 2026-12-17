@@ -189,7 +189,16 @@ root notes light white, and a pad turns bright while held.
 | **Shift + encoder turn** | MIDI channel |
 | **Maschine** or **Shift + encoder push** | Open / close settings |
 | **Shift + Maschine** | Reconnect the Mikro (USB reset), if its screen or LEDs stop updating |
+| **Star** | Help for the current mode (see below) |
 | Every other button | Sends a CC: 127 when pressed, 0 when released (table below) |
+
+**Help (Star).** Tap **Star** to list the controls for the current mode (play,
+drums, Custom, learn, step or settings); tap it again, or press any other button, to
+close it. That button still does its job, and the pads keep playing while help is
+open. **Hold Star** to show the list only while held. **Star + a button, pad or the
+touch strip** shows just what that control does in this mode, without triggering it.
+Turn the encoder to scroll. The Mikro's screen shows three lines at a time, the
+Display Pack six.
 
 **Held notes (Lock + pad)** keep the note, chord and channel they started with, so
 changing octave or layout doesn't cut them. Several can be held at once. Tapping a
@@ -489,13 +498,12 @@ accidentally change synth parameters. Map them on the receiving end, or edit
 
 | CC | Button | CC | Button | CC | Button |
 |---|---|---|---|---|---|
-| 20 | Star | 26 | Sampling | 106 | Scene |
-| 21 | Browse | 27 | Perform | 108 | Events |
-| 22 | Volume | 28 | Notes | 109 | Variation |
-| 25 | Plugin | 29 | Group | | |
-| | | 30 | Auto | | |
+| 21 | Browse | 27 | Perform | 30 | Auto |
+| 22 | Volume | 28 | Notes | 106 | Scene |
+| 25 | Plugin | 29 | Group | 108 | Events |
+| 26 | Sampling | | | 109 | Variation |
 
-Tempo, Tap, Swing, Note Repeat, Lock, Play, Stop, Rec, Restart, Erase, Step, Select,
+Star, Tempo, Tap, Swing, Note Repeat, Lock, Play, Stop, Rec, Restart, Erase, Step, Select,
 Pattern, Duplicate, Follow, Mute, Solo and Chords have their own jobs (above) and don't
 send CCs.
 
@@ -548,6 +556,7 @@ off, it's most likely one of these. Open the serial console to see what's happen
 | `link.*` | Cross-core plumbing: MIDI and log queues, screen content, pack buttons |
 | `config.h` | Pins and behaviour switches |
 | `cc_names.h` | Names for CC numbers, shown on the screens |
+| `help.h` | Star help: the controls for each mode, one line each, shared by both screens |
 | `display_pack.*` | Pico Display Pack: drawing, DMA screen updates, buttons, LED |
 | `thru.*` | Computer → DIN thru, message by message, leaving out notes Pad input plays |
 | `storage.*` | Pattern and Custom layout files in the flash file system |

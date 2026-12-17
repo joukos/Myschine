@@ -25,6 +25,7 @@ bool log_pop(char *buf, int bufsize);
 
 // ---- Screen content for the Pico Display Pack ---------------------------------
 // Built on core 1 (which owns all controller state), drawn on core 0.
+constexpr int HELP_PACK_LINES = 6;  // Star help lines on the Display Pack
 struct UiModel {
   uint8_t accent;   // PadColor used for highlights
   bool menu;        // settings menu is open
@@ -40,6 +41,8 @@ struct UiModel {
   int8_t grid_len;  // cells in use (the rest are past the pattern end); 0 means 16
   uint8_t vel[16];  // step velocities of the selected sound, 0 = empty
   uint16_t tail;    // steps a longer note reaches into (bit per cell)
+  bool help;        // Star help: header + help_lines instead of everything else
+  char help_lines[HELP_PACK_LINES][24];
 };
 void ui_publish(const UiModel &m);           // core 1
 bool ui_fetch(UiModel *m, uint32_t *seen);   // core 0: true if newer than *seen

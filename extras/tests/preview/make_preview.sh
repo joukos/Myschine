@@ -17,9 +17,9 @@ g++ -std=gnu++17 -O1 -w -DARDUINO=10819 -DHOST_PREVIEW -DDISPLAY_PACK=1 -include
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 import struct
-names = ["1_waiting", "2_note", "3_hpd15", "4_learn_channel", "5_custom_layouts", "6_step_sequencer", "7_mute", "8_menu"]
+names = ["1_waiting", "2_note", "3_hpd15", "4_learn_channel", "5_custom_layouts", "6_step_sequencer", "7_mute", "8_menu", "9_help", "10_star_rec"]
 W, H, pad, top = 480, 270, 20, 20
-out = Image.new("RGB", (2 * W + 3 * pad, 4 * (H + top + pad) + pad), (40, 40, 40))
+out = Image.new("RGB", (2 * W + 3 * pad, 5 * (H + top + pad) + pad), (40, 40, 40))
 d = ImageDraw.Draw(out)
 for i, n in enumerate(names):
     px = struct.unpack("<%dH" % (240 * 135), open(f"out/{n}.raw", "rb").read())
