@@ -1,5 +1,7 @@
 # Myschine
 
+![Maschine Mikro MK3 with lit pads, next to a Pico Display Pack and an M-VAVE FM-1](extras/docs/myschine.jpg)
+
 Use a Native Instruments **Maschine Mikro MK3** as a standalone MIDI controller with
 no computer and no NI software. A small RP2040 or RP2350 board talks to the Mikro over USB and
 sends MIDI out of a 3.5 mm TRS jack (for example into an M-VAVE FM-1). It also shows
